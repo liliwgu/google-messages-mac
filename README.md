@@ -27,4 +27,17 @@ and scan the code in the window. Pairing is remembered across restarts.
 - [x] Project setup, window that loads Google Messages
 - [x] Native notifications, unread count on the Dock icon, links open in your browser
 - [x] Security lockdown (see [SECURITY.md](SECURITY.md))
-- [ ] Keep running when the window is closed, shortcuts, launch at login, app icon
+- [x] Keep running when the window is closed, shortcuts, launch at login, app icon
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Cmd-N | New conversation |
+| Cmd-R | Reload |
+| Cmd-= / Cmd-- / Cmd-0 | Zoom in / out / reset |
+| Cmd-W | Close window (app keeps running, click the Dock icon to reopen) |
+| Cmd-1 | Show the Messages window |
+| Cmd-Q | Quit |
+
+Turn on **Open at Login** from the app menu.

@@ -36,6 +36,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         )
         window.title = "Messages"
         window.minSize = NSSize(width: 480, height: 400)
+        window.isReleasedWhenClosed = false  // closing only hides it
         window.contentView = webView
         window.setFrameAutosaveName("MainWindow")
         if !window.setFrameUsingName("MainWindow") { window.center() }
@@ -51,6 +52,9 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
             DockBadge.update(fromTitle: (change.newValue ?? nil) ?? "")
         }
 
+        let savedZoom = UserDefaults.standard.double(forKey: "pageZoom")
+        if savedZoom > 0 { webView.pageZoom = savedZoom }
+
         webView.load(URLRequest(url: Self.messagesURL))
     }
 
@@ -61,6 +65,17 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func newConversation() {
+        bringToFront()
+        webView.load(URLRequest(url: URL(string: "https://messages.google.com/web/conversations/new")!))
+    }
+
+    func setZoom(_ zoom: CGFloat) {
+        let clamped = min(max(zoom, 0.5), 2.0)
+        webView.pageZoom = clamped
+        UserDefaults.standard.set(Double(clamped), forKey: "pageZoom")
     }
 
     // MARK: - Navigation (security boundary)

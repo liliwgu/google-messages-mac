@@ -1,17 +1,50 @@
 import AppKit
+import ServiceManagement
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var windowController: MainWindowController?
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private var windowController: MainWindowController!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = MainMenu.build()
-        let controller = MainWindowController()
-        controller.showWindow(nil)
-        windowController = controller
+        windowController = MainWindowController()
+        NSApp.mainMenu = MainMenu.build(target: self)
+        windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+    // Closing the window keeps the app running so notifications keep arriving.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    // Clicking the Dock icon brings the window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        windowController.bringToFront()
+        return true
+    }
+
+    // MARK: - Menu actions
+
+    @objc func showMainWindow(_ sender: Any?) { windowController.bringToFront() }
+    @objc func newConversation(_ sender: Any?) { windowController.newConversation() }
+    @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
+    @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
+    @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
+    @objc func actualSize(_ sender: Any?) { windowController.setZoom(1.0) }
+
+    @objc func toggleOpenAtLogin(_ sender: Any?) {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Couldn't change Open at Login"
+            alert.informativeText = "You can set it in System Settings > General > Login Items.\n\n\(error.localizedDescription)"
+            alert.runModal()
+        }
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleOpenAtLogin(_:)) {
+            item.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
+        return true
     }
 }
