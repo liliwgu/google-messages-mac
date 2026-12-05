@@ -51,6 +51,8 @@ enum MainMenu {
         ])
 
         _ = submenu("View", [
+            item("Show Unread Only", #selector(AppDelegate.toggleUnreadOnly(_:)), "u", [.command, .shift], target: target),
+            .separator(),
             item("Reload", #selector(AppDelegate.reloadPage(_:)), "r", target: target),
             .separator(),
             item("Actual Size", #selector(AppDelegate.actualSize(_:)), "0", target: target),

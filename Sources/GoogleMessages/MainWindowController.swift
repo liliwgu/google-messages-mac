@@ -10,6 +10,8 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
     let webView: WKWebView
     let notifications = NotificationBridge()
+    private let filterControl = NSSegmentedControl(labels: ["All", "Unread"], trackingMode: .selectOne,
+                                                   target: nil, action: nil)
     private var titleObservation: NSKeyValueObservation?
 
     init() {
@@ -20,6 +22,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         config.userContentController.addUserScript(NotificationBridge.userScript)
+        config.userContentController.addUserScript(UnreadFilter.userScript)
         config.userContentController.add(notifications, name: NotificationBridge.handlerName)
 
         webView = WKWebView(frame: .zero, configuration: config)
@@ -42,6 +45,21 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         if !window.setFrameUsingName("MainWindow") { window.center() }
 
         super.init(window: window)
+
+        // "All | Unread" switch in the title bar.
+        filterControl.target = self
+        filterControl.action = #selector(filterControlChanged(_:))
+        filterControl.selectedSegment = UnreadFilter.isOn ? 1 : 0
+        filterControl.controlSize = .small
+        filterControl.toolTip = "Show unread conversations only (Shift-Cmd-U)"
+        let accessory = NSTitlebarAccessoryViewController()
+        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 140, height: 28))
+        filterControl.frame = NSRect(x: 0, y: 4, width: 128, height: 20)
+        holder.addSubview(filterControl)
+        accessory.view = holder
+        accessory.layoutAttribute = .trailing
+        window.addTitlebarAccessoryViewController(accessory)
+
         webView.navigationDelegate = self
         webView.uiDelegate = self
 
@@ -70,6 +88,20 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     func newConversation() {
         bringToFront()
         webView.load(URLRequest(url: URL(string: "https://messages.google.com/web/conversations/new")!))
+    }
+
+    func setUnreadOnly(_ on: Bool) {
+        UnreadFilter.isOn = on
+        filterControl.selectedSegment = on ? 1 : 0
+        UnreadFilter.apply(to: webView)
+    }
+
+    @objc private func filterControlChanged(_ sender: NSSegmentedControl) {
+        setUnreadOnly(sender.selectedSegment == 1)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        UnreadFilter.apply(to: webView)
     }
 
     func setZoom(_ zoom: CGFloat) {

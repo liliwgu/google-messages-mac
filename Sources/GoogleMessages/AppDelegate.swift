@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func showMainWindow(_ sender: Any?) { windowController.bringToFront() }
     @objc func newConversation(_ sender: Any?) { windowController.newConversation() }
+    @objc func toggleUnreadOnly(_ sender: Any?) { windowController.setUnreadOnly(!UnreadFilter.isOn) }
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
     @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
@@ -42,6 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleUnreadOnly(_:)) {
+            item.state = UnreadFilter.isOn ? .on : .off
+        }
         if item.action == #selector(toggleOpenAtLogin(_:)) {
             item.state = SMAppService.mainApp.status == .enabled ? .on : .off
         }

@@ -12,6 +12,7 @@ What the app does to keep your messages safe:
 | Camera and mic denied | Any page request for camera or microphone is refused. |
 | No downloads | Pages can't save files to disk. |
 | Notification bridge is locked | Only the main `messages.google.com` page can trigger a notification, and text length is capped. |
+| Unread filter is isolated | The unread filter's script runs in a separate script world that the web page can't see or call. It only hides list items; it reads no message text and sends nothing anywhere. |
 | No developer tools | The web inspector is turned off. |
 | No data of its own | The app stores nothing besides WebKit's normal cookies and site storage, inside the sandbox container. Your messages stay on your phone. |
 

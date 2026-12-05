@@ -52,6 +52,7 @@ and scan the code in the window. Pairing is remembered across restarts.
 | Shortcut | Action |
 | --- | --- |
 | Cmd-N | New conversation |
+| Shift-Cmd-U | Show unread conversations only (also the **All / Unread** switch in the title bar) |
 | Cmd-R | Reload |
 | Cmd-= / Cmd-- / Cmd-0 | Zoom in / out / reset |
 | Cmd-W | Close window (app keeps running, click the Dock icon to reopen) |
