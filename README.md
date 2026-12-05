@@ -7,15 +7,33 @@ A small native macOS app that wraps [Google Messages for web](https://messages.g
 - macOS 13 or later
 - Xcode Command Line Tools (`xcode-select --install`). Full Xcode is not needed.
 
-## Build and install
+## Install
+
+1. Download `Messages-for-Web.zip` from the latest [release](https://github.com/liliwgu/google-messages-mac/releases/latest).
+2. Unzip it and drag **Messages for Web** into Applications.
+3. Open it. The first time, macOS will say it can't verify the developer. Go to
+   **System Settings > Privacy & Security**, scroll down, and click **Open Anyway**. You only do this once.
+
+The app is ad-hoc signed for personal use (see [SECURITY.md](SECURITY.md) for Developer ID signing).
+
+### Build it yourself instead
 
 ```sh
 ./scripts/build-app.sh
 cp -R "build/Messages for Web.app" /Applications/
 ```
 
-The app is ad-hoc signed for personal use. The first time you open it, macOS may block it:
-right-click the app in Finder, choose **Open**, then confirm.
+## Setting up a new Mac, or if your Mac dies
+
+Nothing on your Mac needs backing up. Your messages live on your phone, and the app's code and
+builds live in this GitHub repo.
+
+1. On the new Mac, install the app from the latest release (steps above).
+2. Open it and scan the QR code with your phone to pair.
+3. On your phone, go to Google Messages > profile picture > **Device pairing** and remove the old computer.
+
+Every change pushed to `main` is also built automatically under the repo's **Actions** tab, and every
+`v*` tag publishes a downloadable release.
 
 ## Pairing
 
