@@ -32,8 +32,8 @@ builds live in this GitHub repo.
 2. Open it and scan the QR code with your phone to pair.
 3. On your phone, go to Google Messages > profile picture > **Device pairing** and remove the old computer.
 
-Every change pushed to `main` is also built automatically under the repo's **Actions** tab, and every
-`v*` tag publishes a downloadable release.
+Every change pushed to `main` is built automatically on GitHub and published as a new release,
+so a ready-to-install copy is always there.
 
 ## Pairing
 

@@ -3,11 +3,10 @@ name: Build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write  # only used to attach the app to a tagged release
+  contents: write  # only used to publish the built app as a release
 
 jobs:
   build:
@@ -26,8 +25,15 @@ jobs:
         with:
           name: Messages-for-Web
           path: build/Messages-for-Web.zip
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
+      # Releases never expire (build artifacts do after 90 days), so every
+      # build on main stays downloadable for reinstalling on a new Mac.
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/Messages-for-Web.zip --title "$GITHUB_REF_NAME" --notes "Download, unzip, and move to Applications." --repo "$GITHUB_REPOSITORY"
+        run: |
+          VERSION="v0.1.${{ github.run_number }}"
+          gh release create "$VERSION" build/Messages-for-Web.zip \
+            --target "$GITHUB_SHA" --title "$VERSION" \
+            --notes "Download Messages-for-Web.zip, unzip, and drag the app into Applications. See the README for first-launch steps." \
+            --repo "$GITHUB_REPOSITORY"
