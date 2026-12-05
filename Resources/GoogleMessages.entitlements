@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Run inside Apple's App Sandbox: no access to your files, camera, mic, contacts or location. -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <!-- Needed to reach messages.google.com. -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+    <!-- Read only the files you pick yourself in an Open dialog (photo attachments). -->
+    <key>com.apple.security.files.user-selected.read-only</key>
+    <true/>
+</dict>
+</plist>

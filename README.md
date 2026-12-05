@@ -25,5 +25,6 @@ and scan the code in the window. Pairing is remembered across restarts.
 ## Roadmap
 
 - [x] Project setup, window that loads Google Messages
-- [ ] Native notifications, unread count on the Dock icon, links open in your browser
+- [x] Native notifications, unread count on the Dock icon, links open in your browser
+- [x] Security lockdown (see [SECURITY.md](SECURITY.md))
 - [ ] Keep running when the window is closed, shortcuts, launch at login, app icon

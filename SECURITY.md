@@ -1,0 +1,29 @@
+# Security design
+
+What the app does to keep your messages safe:
+
+| Protection | How |
+| --- | --- |
+| Only Google Messages loads in the window | Top-level pages are limited to `messages.google.com` (and `accounts.google.com` for Google-account pairing). Embedded frames must be Google-owned. Everything else is blocked. |
+| Links open in your browser | Clicked links to other sites open in your default browser, never inside the app. Page-initiated redirects to other sites are blocked, not opened. |
+| HTTPS only | Any non-HTTPS page is refused inside the app. |
+| App Sandbox | The app runs in Apple's App Sandbox with only network access and read access to files you pick yourself. It can't see your other files, contacts, camera, mic or location. |
+| Hardened runtime | Signed with the hardened runtime, which blocks code injection and unsigned libraries. |
+| Camera and mic denied | Any page request for camera or microphone is refused. |
+| No downloads | Pages can't save files to disk. |
+| Notification bridge is locked | Only the main `messages.google.com` page can trigger a notification, and text length is capped. |
+| No developer tools | The web inspector is turned off. |
+| No data of its own | The app stores nothing besides WebKit's normal cookies and site storage, inside the sandbox container. Your messages stay on your phone. |
+
+## Signing
+
+By default the build is ad-hoc signed, which is fine for your own Mac. To sign with an Apple Developer ID
+(proves the app hasn't been tampered with, and avoids the first-launch warning), set `SIGN_IDENTITY` before building:
+
+```sh
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/build-app.sh
+```
+
+## If you lose your Mac
+
+Unpair it from your phone: Google Messages > profile picture > **Device pairing**, then remove the lost computer.

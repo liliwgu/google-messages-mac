@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-final class MainWindowController: NSWindowController {
+final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUIDelegate {
     static let messagesURL = URL(string: "https://messages.google.com/web/conversations")!
 
     /// Google Messages rejects unknown browsers, so present as desktop Safari.
@@ -9,16 +9,24 @@ final class MainWindowController: NSWindowController {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
     let webView: WKWebView
+    let notifications = NotificationBridge()
+    private var titleObservation: NSKeyValueObservation?
 
     init() {
         let config = WKWebViewConfiguration()
-        // The default data store persists cookies and local storage on disk,
-        // so the QR-code pairing survives app restarts.
+        // The default data store persists cookies and local storage on disk
+        // (inside the app's sandbox container), so pairing survives restarts.
         config.websiteDataStore = .default()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.defaultWebpagePreferences.preferredContentMode = .desktop
+        config.userContentController.addUserScript(NotificationBridge.userScript)
+        config.userContentController.add(notifications, name: NotificationBridge.handlerName)
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = Self.userAgent
         webView.allowsBackForwardNavigationGestures = false
+        webView.allowsLinkPreview = false
+        if #available(macOS 13.3, *) { webView.isInspectable = false }
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760),
@@ -33,9 +41,86 @@ final class MainWindowController: NSWindowController {
         if !window.setFrameUsingName("MainWindow") { window.center() }
 
         super.init(window: window)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+
+        notifications.onActivate = { [weak self] in self?.bringToFront() }
+        notifications.requestAuthorization()
+
+        titleObservation = webView.observe(\.title, options: [.new]) { _, change in
+            DockBadge.update(fromTitle: (change.newValue ?? nil) ?? "")
+        }
+
         webView.load(URLRequest(url: Self.messagesURL))
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func bringToFront() {
+        showWindow(nil)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: - Navigation (security boundary)
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        let isMainFrame = action.targetFrame?.isMainFrame ?? true
+        switch NavigationPolicy.decide(url: url, isMainFrame: isMainFrame) {
+        case .allow:
+            decisionHandler(.allow)
+        case .openExternally:
+            // Only hand off links the user clicked, never page-initiated redirects.
+            if action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
+            decisionHandler(.cancel)
+        case .block:
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        // Downloads are not supported; never let the page write files.
+        decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+    }
+
+    // Links with target=_blank: open in the default browser instead of a new web view.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, let scheme = url.scheme?.lowercased(),
+           NavigationPolicy.isExternalScheme(scheme) {
+            NSWorkspace.shared.open(url)
+        }
+        return nil
+    }
+
+    // Camera and microphone are never granted.
+    @available(macOS 12.0, *)
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(.deny)
+    }
+
+    // Attaching a photo: the user picks the file themselves in a standard Mac dialog.
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        guard frame.securityOrigin.host == NavigationPolicy.appHost else { return completionHandler(nil) }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        guard let window else { return completionHandler(nil) }
+        panel.beginSheetModal(for: window) { result in
+            completionHandler(result == .OK ? panel.urls : nil)
+        }
+    }
+
+    // If WebKit's content process crashes, reload rather than show a blank window.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.load(URLRequest(url: Self.messagesURL))
+    }
 }

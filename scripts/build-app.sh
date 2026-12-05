@@ -15,8 +15,12 @@ cp "$BIN" "$APP/Contents/MacOS/GoogleMessages"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 
-# Ad-hoc signature: enough for running on your own Mac.
-codesign --force --deep --sign - "$APP"
+# Sign with the sandbox entitlements and the hardened runtime.
+# SIGN_IDENTITY defaults to "-" (ad-hoc), which is enough for your own Mac.
+codesign --force --options runtime \
+  --entitlements Resources/GoogleMessages.entitlements \
+  --sign "${SIGN_IDENTITY:--}" "$APP"
+codesign --verify --strict --verbose=2 "$APP"
 
 echo "Built: $APP"
 echo "To install: cp -R \"$APP\" /Applications/"

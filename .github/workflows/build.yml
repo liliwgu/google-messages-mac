@@ -16,6 +16,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build app
         run: ./scripts/build-app.sh
+      - name: Check signature and sandbox
+        run: |
+          codesign -d --entitlements - --xml "build/Messages for Web.app" | plutil -p -
+          codesign -dv "build/Messages for Web.app" 2>&1 | grep -q "runtime" || { echo "hardened runtime missing"; exit 1; }
       - name: Zip app
         run: cd build && ditto -c -k --keepParent "Messages for Web.app" "Messages-for-Web.zip"
       - uses: actions/upload-artifact@v4
