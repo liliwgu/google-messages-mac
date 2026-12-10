@@ -110,6 +110,23 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         UserDefaults.standard.set(Double(clamped), forKey: "pageZoom")
     }
 
+    /// Throws away WebKit's cached copies of Google's page files (scripts,
+    /// stylesheets, emoji images) and the service worker that serves them, then
+    /// reloads. A stale cached file can make the page draw the wrong emoji.
+    /// Cookies, local storage and IndexedDB are left alone, so the phone pairing
+    /// and sign-in survive.
+    func clearCacheAndReload() {
+        let types: Set<String> = [
+            WKWebsiteDataTypeDiskCache,
+            WKWebsiteDataTypeMemoryCache,
+            WKWebsiteDataTypeFetchCache,
+            WKWebsiteDataTypeServiceWorkerRegistrations,
+        ]
+        webView.configuration.websiteDataStore.removeData(ofTypes: types, modifiedSince: .distantPast) { [weak self] in
+            self?.webView.reloadFromOrigin()
+        }
+    }
+
     // MARK: - Navigation (security boundary)
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
