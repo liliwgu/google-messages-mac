@@ -36,6 +36,7 @@ enum MainMenu {
 
         _ = submenu("File", [
             item("New Conversation", #selector(AppDelegate.newConversation(_:)), "n", target: target),
+            item("Mark as Unread", #selector(AppDelegate.markUnread(_:)), "u", target: target),
             .separator(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
@@ -52,6 +53,7 @@ enum MainMenu {
 
         _ = submenu("View", [
             item("Show Unread Only", #selector(AppDelegate.toggleUnreadOnly(_:)), "u", [.command, .shift], target: target),
+            item("Preview on Hover", #selector(AppDelegate.togglePeekOnHover(_:)), "", target: target),
             .separator(),
             item("Reload", #selector(AppDelegate.reloadPage(_:)), "r", target: target),
             item("Clear Cache and Reload", #selector(AppDelegate.clearCacheAndReload(_:)), "r", [.command, .shift], target: target),

@@ -23,6 +23,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         config.userContentController.addUserScript(NotificationBridge.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
+        config.userContentController.addUserScript(PeekPreview.userScript)
         config.userContentController.add(notifications, name: NotificationBridge.handlerName)
 
         webView = WKWebView(frame: .zero, configuration: config)
@@ -96,12 +97,24 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         UnreadFilter.apply(to: webView)
     }
 
+    func setPeekOnHover(_ on: Bool) {
+        PeekPreview.isOn = on
+        PeekPreview.apply(to: webView)
+    }
+
+    func markCurrentConversationUnread() {
+        MarkUnread.run(in: webView) { [weak self] outcome in
+            MarkUnread.explainFailure(outcome, in: self?.window)
+        }
+    }
+
     @objc private func filterControlChanged(_ sender: NSSegmentedControl) {
         setUnreadOnly(sender.selectedSegment == 1)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         UnreadFilter.apply(to: webView)
+        PeekPreview.apply(to: webView)
     }
 
     func setZoom(_ zoom: CGFloat) {

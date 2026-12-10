@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func showMainWindow(_ sender: Any?) { windowController.bringToFront() }
     @objc func newConversation(_ sender: Any?) { windowController.newConversation() }
     @objc func toggleUnreadOnly(_ sender: Any?) { windowController.setUnreadOnly(!UnreadFilter.isOn) }
+    @objc func togglePeekOnHover(_ sender: Any?) { windowController.setPeekOnHover(!PeekPreview.isOn) }
+    @objc func markUnread(_ sender: Any?) { windowController.markCurrentConversationUnread() }
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func clearCacheAndReload(_ sender: Any?) { windowController.clearCacheAndReload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
@@ -46,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleUnreadOnly(_:)) {
             item.state = UnreadFilter.isOn ? .on : .off
+        }
+        if item.action == #selector(togglePeekOnHover(_:)) {
+            item.state = PeekPreview.isOn ? .on : .off
         }
         if item.action == #selector(toggleOpenAtLogin(_:)) {
             item.state = SMAppService.mainApp.status == .enabled ? .on : .off

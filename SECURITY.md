@@ -13,6 +13,8 @@ What the app does to keep your messages safe:
 | No downloads | Pages can't save files to disk. |
 | Notification bridge is locked | Only the main `messages.google.com` page can trigger a notification, and text length is capped. |
 | Unread filter is isolated | The unread filter's script runs in a separate script world that the web page can't see or call. It only hides list items; it reads no message text and sends nothing anywhere. |
+| Hover preview is read-only | The hover preview runs in the same hidden script world. It reads only the conversation-list row under the pointer (the text Google already shows there), writes it into the popover as plain text (never as HTML, so a message can't inject code), never clicks anything, and sends nothing anywhere. It can be turned off under View > Preview on Hover. |
+| Mark as unread does one thing | Cmd-U runs a script only when you press it, in the hidden script world. It opens Google's own conversation menu, clicks "Mark as unread", and returns to the conversation list. It reads no message text and sends nothing anywhere. |
 | No developer tools | The web inspector is turned off. |
 | No data of its own | The app stores nothing besides WebKit's normal cookies and site storage, inside the sandbox container. Your messages stay on your phone. |
 
