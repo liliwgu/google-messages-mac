@@ -54,6 +54,7 @@ enum MainMenu {
             item("Show Unread Only", #selector(AppDelegate.toggleUnreadOnly(_:)), "u", [.command, .shift], target: target),
             .separator(),
             item("Reload", #selector(AppDelegate.reloadPage(_:)), "r", target: target),
+            item("Clear Cache and Reload", #selector(AppDelegate.clearCacheAndReload(_:)), "r", [.command, .shift], target: target),
             .separator(),
             item("Actual Size", #selector(AppDelegate.actualSize(_:)), "0", target: target),
             item("Zoom In", #selector(AppDelegate.zoomIn(_:)), "=", target: target),
