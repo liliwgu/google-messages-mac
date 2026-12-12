@@ -52,6 +52,7 @@ and scan the code in the window. Pairing is remembered across restarts.
 | Shortcut | Action |
 | --- | --- |
 | Cmd-N | New conversation |
+| Cmd-U | Mark the open conversation as unread again |
 | Shift-Cmd-U | Show unread conversations only (also the **All / Unread** switch in the title bar) |
 | Cmd-R | Reload |
 | Shift-Cmd-R | Clear cache and reload (fixes wrong emoji or stale page files; keeps you signed in) |
@@ -61,3 +62,13 @@ and scan the code in the window. Pairing is remembered across restarts.
 | Cmd-Q | Quit |
 
 Turn on **Open at Login** from the app menu.
+
+## Peek at a message without reading it
+
+Rest the pointer on a conversation in the list for half a second and a popover shows the sender, time
+and the latest message in full. The chat isn't opened, so it stays unread and no read receipt is sent.
+Only the latest message is available this way, because Google loads older messages only when a chat is opened.
+Turn it off under **View > Preview on Hover**.
+
+If you did open a chat and want it back in your unread list, press **Cmd-U**. This uses Google's own
+"Mark as unread", so the other person may already have seen a read receipt from when you opened it.
