@@ -10,6 +10,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
     let webView: WKWebView
     let notifications = NotificationBridge()
+    private let todoBridge = TodoBridge()
     private let filterControl = NSSegmentedControl(labels: ["All", "Unread"], trackingMode: .selectOne,
                                                    target: nil, action: nil)
     private var titleObservation: NSKeyValueObservation?
@@ -24,7 +25,11 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.userContentController.addUserScript(NotificationBridge.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
         config.userContentController.addUserScript(PeekPreview.userScript)
+        config.userContentController.addUserScript(TodoMarks.userScript)
         config.userContentController.add(notifications, name: NotificationBridge.handlerName)
+        // Only the hidden script world can reach the to-do bridge; the page can't.
+        config.userContentController.addScriptMessageHandler(todoBridge, contentWorld: UnreadFilter.world,
+                                                             name: TodoMarks.handlerName)
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = Self.userAgent
@@ -74,6 +79,11 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         let savedZoom = UserDefaults.standard.double(forKey: "pageZoom")
         if savedZoom > 0 { webView.pageZoom = savedZoom }
 
+        NotificationCenter.default.addObserver(forName: TodoStore.didChange, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            TodoMarks.refresh(self.webView)
+        }
+
         webView.load(URLRequest(url: Self.messagesURL))
     }
 
@@ -103,8 +113,29 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     }
 
     func markCurrentConversationUnread() {
-        MarkUnread.run(in: webView) { [weak self] outcome in
-            MarkUnread.explainFailure(outcome, in: self?.window)
+        ConversationMenu.run(.markUnread, in: webView) { [weak self] outcome in
+            ConversationMenu.explainFailure(outcome, for: .markUnread, in: self?.window)
+        }
+    }
+
+    /// Pins or unpins the open conversation with Google's own Pin, so it
+    /// matches the pins on your phone.
+    func togglePinCurrentConversation() {
+        ConversationMenu.run(.togglePin, in: webView) { [weak self] outcome in
+            ConversationMenu.explainFailure(outcome, for: .togglePin, in: self?.window)
+        }
+    }
+
+    /// Opens the to-do's chat and scrolls to the message.
+    func reveal(_ item: TodoItem) {
+        bringToFront()
+        TodoMarks.reveal(item, in: webView) { [weak self] found in
+            guard !found, let window = self?.window else { return }
+            let alert = NSAlert()
+            alert.messageText = "Opened the chat, but couldn't find the message"
+            alert.informativeText = "Google only loads recent messages at first. Scroll up in the chat to find it:\n\n"
+                + "\(item.sender): \(item.text.prefix(200))"
+            alert.beginSheetModal(for: window)
         }
     }
 

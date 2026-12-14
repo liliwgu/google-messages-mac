@@ -3,12 +3,21 @@ import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var windowController: MainWindowController!
+    private lazy var todoListController = TodoListWindowController { [weak self] item in
+        self?.windowController.reveal(item)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         windowController = MainWindowController()
         NSApp.mainMenu = MainMenu.build(target: self)
         windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
+        if let problem = TodoStore.shared.loadError {
+            let alert = NSAlert()
+            alert.messageText = "Couldn't read your to-do list"
+            alert.informativeText = "A copy of the file was kept next to it, so nothing is lost.\n\n\(problem)"
+            alert.runModal()
+        }
     }
 
     // Closing the window keeps the app running so notifications keep arriving.
@@ -27,6 +36,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func toggleUnreadOnly(_ sender: Any?) { windowController.setUnreadOnly(!UnreadFilter.isOn) }
     @objc func togglePeekOnHover(_ sender: Any?) { windowController.setPeekOnHover(!PeekPreview.isOn) }
     @objc func markUnread(_ sender: Any?) { windowController.markCurrentConversationUnread() }
+    @objc func togglePin(_ sender: Any?) { windowController.togglePinCurrentConversation() }
+    @objc func showTodoList(_ sender: Any?) {
+        todoListController.showWindow(nil)
+        todoListController.window?.makeKeyAndOrderFront(nil)
+    }
+    @objc func exportTodos(_ sender: Any?) { TodoBackup.export(from: NSApp.keyWindow) }
+    @objc func importTodos(_ sender: Any?) { TodoBackup.importBackup(into: NSApp.keyWindow) }
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func clearCacheAndReload(_ sender: Any?) { windowController.clearCacheAndReload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
