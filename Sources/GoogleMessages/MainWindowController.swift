@@ -26,6 +26,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.userContentController.addUserScript(UnreadFilter.userScript)
         config.userContentController.addUserScript(PeekPreview.userScript)
         config.userContentController.addUserScript(TodoMarks.userScript)
+        config.userContentController.addUserScript(ConversationRightClick.userScript)
         config.userContentController.add(notifications, name: NotificationBridge.handlerName)
         // Only the hidden script world can reach the to-do bridge; the page can't.
         config.userContentController.addScriptMessageHandler(todoBridge, contentWorld: UnreadFilter.world,

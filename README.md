@@ -82,7 +82,9 @@ If you did open a chat and want it back in your unread list, press **Cmd-U**. Th
 
 ## Pin conversations
 
-Press **Cmd-P** (or **File > Pin or Unpin Conversation**) in an open chat. This uses Google's own Pin,
+Right-click a conversation in the list and choose **Pin** or **Unpin**, like pressing and holding on
+your phone. The chat isn't opened, so it stays unread. Or press **Cmd-P** (**File > Pin or Unpin
+Conversation**) in an open chat. This uses Google's own Pin,
 so it's the same list of pinned chats you see on your phone, and pinning or unpinning on either one
 shows up on the other. Google Messages pins whole conversations, not single messages.
 
