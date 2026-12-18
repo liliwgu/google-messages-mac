@@ -21,10 +21,14 @@ jobs:
           codesign -dv "build/Messages for Web.app" 2>&1 | grep -q "runtime" || { echo "hardened runtime missing"; exit 1; }
       - name: Zip app
         run: cd build && ditto -c -k --keepParent "Messages for Web.app" "Messages-for-Web.zip"
+      # A full artifact quota mustn't block the release below, which is the
+      # copy that lasts. Short retention keeps the quota from filling up.
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: Messages-for-Web
           path: build/Messages-for-Web.zip
+          retention-days: 7
       # Releases never expire (build artifacts do after 90 days), so every
       # build on main stays downloadable for reinstalling on a new Mac.
       - name: Publish release
