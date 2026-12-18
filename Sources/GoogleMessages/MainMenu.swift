@@ -37,6 +37,10 @@ enum MainMenu {
         _ = submenu("File", [
             item("New Conversation", #selector(AppDelegate.newConversation(_:)), "n", target: target),
             item("Mark as Unread", #selector(AppDelegate.markUnread(_:)), "u", target: target),
+            item("Pin or Unpin Conversation", #selector(AppDelegate.togglePin(_:)), "p", target: target),
+            .separator(),
+            item("Export To-Dos\u{2026}", #selector(AppDelegate.exportTodos(_:)), "", target: target),
+            item("Import To-Dos\u{2026}", #selector(AppDelegate.importTodos(_:)), "", target: target),
             .separator(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
@@ -68,6 +72,7 @@ enum MainMenu {
         let windowMenu = submenu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Messages", #selector(AppDelegate.showMainWindow(_:)), "1", target: target),
+            item("To-Do List", #selector(AppDelegate.showTodoList(_:)), "t", [.command, .shift], target: target),
         ])
         NSApp.windowsMenu = windowMenu
 

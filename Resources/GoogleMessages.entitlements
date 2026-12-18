@@ -8,8 +8,9 @@
     <!-- Needed to reach messages.google.com. -->
     <key>com.apple.security.network.client</key>
     <true/>
-    <!-- Read only the files you pick yourself in an Open dialog (photo attachments). -->
-    <key>com.apple.security.files.user-selected.read-only</key>
+    <!-- Read or write only the files you pick yourself in an Open or Save dialog
+         (photo attachments, and exporting or importing the to-do backup). -->
+    <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
 </dict>
 </plist>
