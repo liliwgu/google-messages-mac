@@ -24,6 +24,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.userContentController.addUserScript(NotificationBridge.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
         config.userContentController.addUserScript(PeekPreview.userScript)
+        config.userContentController.addUserScript(KeepUnread.userScript)
         config.userContentController.add(notifications, name: NotificationBridge.handlerName)
 
         webView = WKWebView(frame: .zero, configuration: config)

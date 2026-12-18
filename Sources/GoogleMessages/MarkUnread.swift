@@ -2,9 +2,8 @@ import AppKit
 import WebKit
 
 /// Cmd-U: marks the open conversation as unread again, by clicking Google's
-/// own "Mark as unread" menu option, the same as doing it by hand. Then it goes
-/// back to the conversation list, so the open chat doesn't mark itself read
-/// again straight away.
+/// own "Mark as unread" menu option, the same as doing it by hand. KeepUnread
+/// then closes the chat, so it doesn't mark itself read again straight away.
 ///
 /// Runs only when you press the shortcut, in the isolated script world the page
 /// can't see. It only opens a menu and clicks one item; it reads no message
@@ -53,10 +52,8 @@ enum MarkUnread {
         const option = findOption();
         if (option) {
           option.click();
-          await sleep(150);
-          // Leave the chat so it isn't marked read again while it's open.
-          history.pushState(null, '', '/web/conversations');
-          window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+          // KeepUnread sees this click and closes the chat, so it isn't
+          // marked read again while it's open.
           return 'ok';
         }
       }
