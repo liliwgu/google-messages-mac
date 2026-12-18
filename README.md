@@ -25,12 +25,17 @@ cp -R "build/Messages for Web.app" /Applications/
 
 ## Setting up a new Mac, or if your Mac dies
 
-Nothing on your Mac needs backing up. Your messages live on your phone, and the app's code and
-builds live in this GitHub repo.
+Your messages and pinned conversations live on your phone, and the app's code and builds live in
+this GitHub repo. The only thing kept on the Mac is your **To-Do list**, so back that up:
+
+- **File > Export To-Dos** saves a password-protected copy. Keep it somewhere you'll still have if the
+  Mac dies (iCloud Drive, a USB stick, your password manager's file storage), and export again now and then.
+- Migration Assistant and Time Machine also carry the list across, since it lives in the app's folder in your Library.
 
 1. On the new Mac, install the app from the latest release (steps above).
 2. Open it and scan the QR code with your phone to pair.
-3. On your phone, go to Google Messages > profile picture > **Device pairing** and remove the old computer.
+3. **File > Import To-Dos**, pick your backup and type its password.
+4. On your phone, go to Google Messages > profile picture > **Device pairing** and remove the old computer.
 
 Every change pushed to `main` is built automatically on GitHub and published as a new release,
 so a ready-to-install copy is always there.
@@ -53,6 +58,8 @@ and scan the code in the window. Pairing is remembered across restarts.
 | --- | --- |
 | Cmd-N | New conversation |
 | Cmd-U | Mark the open conversation as unread again |
+| Cmd-P | Pin or unpin the open conversation (same pins as your phone) |
+| Shift-Cmd-T | Show the To-Do list |
 | Shift-Cmd-U | Show unread conversations only (also the **All / Unread** switch in the title bar) |
 | Cmd-R | Reload |
 | Shift-Cmd-R | Clear cache and reload (fixes wrong emoji or stale page files; keeps you signed in) |
@@ -73,3 +80,20 @@ Turn it off under **View > Preview on Hover**.
 If you did open a chat and want it back in your unread list, press **Cmd-U**, or pick
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
+
+## Pin conversations
+
+Right-click a conversation in the list and choose **Pin** or **Unpin**, like pressing and holding on
+your phone. The chat isn't opened, so it stays unread. Or press **Cmd-P** (**File > Pin or Unpin
+Conversation**) in an open chat. This uses Google's own Pin,
+so it's the same list of pinned chats you see on your phone, and pinning or unpinning on either one
+shows up on the other. Google Messages pins whole conversations, not single messages.
+
+## Mark messages "to do"
+
+In a chat, rest the pointer on a message and click **+ To do** beside it. The message gets a yellow bar
+and goes into the **To-Do list** (Shift-Cmd-T, or **Window > To-Do List**). Click the button again to take it off.
+
+In the To-Do list, tick **Done** when you've dealt with it, double-click a row (or **Show in Chat**) to
+jump to the message, and press Delete to remove one. Google Messages has no to-do marks of its own, so
+these stay on this Mac and don't show on your phone. See "Setting up a new Mac" above for backing them up.
