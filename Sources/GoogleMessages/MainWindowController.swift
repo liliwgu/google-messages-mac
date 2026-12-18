@@ -112,7 +112,6 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     func setPeekOnHover(_ on: Bool) {
         PeekPreview.isOn = on
         PeekPreview.apply(to: webView)
-        InlineMedia.apply(to: webView)
     }
 
     func setInlineMedia(_ on: Bool) {
