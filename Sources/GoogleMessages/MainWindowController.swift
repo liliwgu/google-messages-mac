@@ -24,6 +24,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.userContentController.addUserScript(NotificationBridge.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
         config.userContentController.addUserScript(PeekPreview.userScript)
+        config.userContentController.addUserScript(InlineMedia.userScript)
         config.userContentController.add(notifications, name: NotificationBridge.handlerName)
 
         webView = WKWebView(frame: .zero, configuration: config)
@@ -100,6 +101,12 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     func setPeekOnHover(_ on: Bool) {
         PeekPreview.isOn = on
         PeekPreview.apply(to: webView)
+        InlineMedia.apply(to: webView)
+    }
+
+    func setInlineMedia(_ on: Bool) {
+        InlineMedia.isOn = on
+        InlineMedia.apply(to: webView)
     }
 
     func markCurrentConversationUnread() {
