@@ -28,6 +28,10 @@ cp -R "build/Messages for Web.app" /Applications/
 Your messages and pinned conversations live on your phone, and the app's code and builds live in
 this GitHub repo. The only thing kept on the Mac is your **To-Do list**, so back that up:
 
+- **File > Turn On Automatic Backup** (recommended): pick a folder, ideally in iCloud Drive, and a password.
+  The app then saves a password-protected copy there whenever the list changes, plus one dated copy a
+  week (the last four are kept). Save the password in your password manager: it's also kept in this
+  Mac's Keychain, but you won't have that if the Mac dies.
 - **File > Export To-Dos** saves a password-protected copy. Keep it somewhere you'll still have if the
   Mac dies (iCloud Drive, a USB stick, your password manager's file storage), and export again now and then.
 - Migration Assistant and Time Machine also carry the list across, since it lives in the app's folder in your Library.
