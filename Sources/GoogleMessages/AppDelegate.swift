@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         windowController = MainWindowController()
         TodoAutoBackup.start()
         NSApp.mainMenu = MainMenu.build(target: self)
+        MenuBarItem.shared.install(target: self)
         updater.start()
         // After a quiet restart for an update, reopen in the background instead of jumping in front of you.
         if UserDefaults.standard.bool(forKey: Updater.quietRelaunchKey) {
@@ -70,6 +71,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func exportTodos(_ sender: Any?) { TodoBackup.export(from: NSApp.keyWindow) }
     @objc func importTodos(_ sender: Any?) { TodoBackup.importBackup(into: NSApp.keyWindow) }
+    @objc func toggleMenuBarIcon(_ sender: Any?) {
+        MenuBarItem.isOn.toggle()
+        MenuBarItem.shared.refresh()
+    }
+    @objc func quitFromMenuBar(_ sender: Any?) { NSApp.terminate(sender) }
+    @objc func nextConversation(_ sender: Any?) { windowController.goToConversation(.next) }
+    @objc func previousConversation(_ sender: Any?) { windowController.goToConversation(.previous) }
+    @objc func goToConversationNumber(_ sender: NSMenuItem) { windowController.goToConversation(.index(sender.tag)) }
     @objc func setUpAutoBackup(_ sender: Any?) { TodoAutoBackup.setUp(from: NSApp.keyWindow) }
     @objc func backUpNow(_ sender: Any?) { TodoAutoBackup.backUpNow(reportTo: NSApp.keyWindow) }
     @objc func turnOffAutoBackup(_ sender: Any?) { TodoAutoBackup.turnOff(from: NSApp.keyWindow) }
@@ -112,7 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         #selector(newConversation(_:)), #selector(markUnread(_:)), #selector(togglePin(_:)),
         #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
         #selector(importTodos(_:)), #selector(reloadPage(_:)), #selector(clearCacheAndReload(_:)),
-        #selector(setUpAutoBackup(_:)),
+        #selector(setUpAutoBackup(_:)), #selector(nextConversation(_:)), #selector(previousConversation(_:)),
+        #selector(goToConversationNumber(_:)),
     ]
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -150,6 +160,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         if item.action == #selector(togglePeekOnHover(_:)) {
             item.state = PeekPreview.isOn ? .on : .off
+        }
+        if item.action == #selector(toggleMenuBarIcon(_:)), item.title == "Show in Menu Bar" {
+            item.state = MenuBarItem.isOn ? .on : .off
         }
         if item.action == #selector(toggleInlineMedia(_:)) {
             item.state = InlineMedia.isOn ? .on : .off

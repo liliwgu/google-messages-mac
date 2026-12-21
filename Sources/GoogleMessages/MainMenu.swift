@@ -72,6 +72,7 @@ enum MainMenu {
             item("Show Unread Only", #selector(AppDelegate.toggleUnreadOnly(_:)), "u", [.command, .shift], target: target),
             item("Preview on Hover", #selector(AppDelegate.togglePeekOnHover(_:)), "", target: target),
             item("Show Media Inline", #selector(AppDelegate.toggleInlineMedia(_:)), "", target: target),
+            item("Show in Menu Bar", #selector(AppDelegate.toggleMenuBarIcon(_:)), "", target: target),
             .separator(),
             item("Reload", #selector(AppDelegate.reloadPage(_:)), "r", target: target),
             item("Clear Cache and Reload", #selector(AppDelegate.clearCacheAndReload(_:)), "r", [.command, .shift], target: target),
@@ -83,9 +84,20 @@ enum MainMenu {
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
 
+        let numbered: [NSMenuItem] = (1...9).map { n in
+            let i = item("Conversation \(n)", #selector(AppDelegate.goToConversationNumber(_:)), String(n), target: target)
+            i.tag = n - 1
+            return i
+        }
+        _ = submenu("Go", [
+            item("Next Conversation", #selector(AppDelegate.nextConversation(_:)), "]", target: target),
+            item("Previous Conversation", #selector(AppDelegate.previousConversation(_:)), "[", target: target),
+            .separator(),
+        ] + numbered)
+
         let windowMenu = submenu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Messages", #selector(AppDelegate.showMainWindow(_:)), "1", target: target),
+            item("Messages", #selector(AppDelegate.showMainWindow(_:)), "0", [.command, .option], target: target),
             item("To-Do List", #selector(AppDelegate.showTodoList(_:)), "t", [.command, .shift], target: target),
         ])
         NSApp.windowsMenu = windowMenu
