@@ -59,6 +59,7 @@ and scan the code in the window. Pairing is remembered across restarts.
 | Cmd-N | New conversation |
 | Cmd-U | Mark the open conversation as unread again |
 | Cmd-P | Pin or unpin the open conversation (same pins as your phone) |
+| Cmd-T | Add the message under the pointer to the To-Do list (or take it off) |
 | Shift-Cmd-T | Show the To-Do list |
 | Shift-Cmd-U | Show unread conversations only (also the **All / Unread** switch in the title bar) |
 | Cmd-R | Reload |
@@ -97,8 +98,13 @@ shows up on the other. Google Messages pins whole conversations, not single mess
 
 ## Mark messages "to do"
 
-In a chat, rest the pointer on a message and click **+ To do** beside it. The message gets a yellow bar
-and goes into the **To-Do list** (Shift-Cmd-T, or **Window > To-Do List**). Click the button again to take it off.
+In an open chat, any of these adds a message to the **To-Do list** (Shift-Cmd-T, or **Window > To-Do List**):
+
+- Right-click the message and choose **Add to To-Do List**.
+- Rest the pointer on the message and press **Cmd-T**.
+- Rest the pointer on the message and click the **+ To do** button that appears beside it.
+
+The message gets a yellow bar. Do the same again to take it off.
 
 In the To-Do list, tick **Done** when you've dealt with it, double-click a row (or **Show in Chat**) to
 jump to the message, and press Delete to remove one. Google Messages has no to-do marks of its own, so

@@ -23,6 +23,16 @@ enum TodoMarks {
         webView.evaluateJavaScript("window.__gmTodo && window.__gmTodo.reload();", in: nil, in: UnreadFilter.world) { _ in }
     }
 
+    /// Adds or removes the message last right-clicked ("context") or under
+    /// the pointer ("hover"). Completes with added, removed, no-message,
+    /// no-conversation or failed.
+    static func toggle(at source: String, in webView: WKWebView, completion: @escaping (String) -> Void) {
+        webView.callAsyncJavaScript("return window.__gmTodo ? await window.__gmTodo.toggleAt(source) : 'failed';",
+                                    arguments: ["source": source], in: nil, in: UnreadFilter.world) { result in
+            completion(((try? result.get()) as? String) ?? "failed")
+        }
+    }
+
     /// Opens the chat and scrolls to the message, if Google has it loaded.
     static func reveal(_ item: TodoItem, in webView: WKWebView, completion: @escaping (Bool) -> Void) {
         webView.callAsyncJavaScript("return window.__gmTodo ? await window.__gmTodo.reveal(conv, msg) : false;",
@@ -36,6 +46,25 @@ enum TodoMarks {
     (() => {
       if (window.__gmTodo) return;
       const MSG = 'mws-message-wrapper, [data-e2e-message-wrapper]';
+      // Google's message markup isn't documented and changes, so a message is
+      // found by several signals: known tags first, then the row of the chat's
+      // message list that the pointer is in.
+      const HINT = MSG + ', [msg-id], [data-msg-id], [data-message-id], mws-message-part-router';
+      const NOT_MESSAGE = 'mws-conversation-list-item, mws-conversations-list, nav, header, mws-conversation-header, '
+        + 'mws-message-compose, textarea, input, [contenteditable="true"], [role="dialog"], [role="menu"]';
+      const PAINTABLE = HINT + ', mws-messages-list > *, [data-e2e-messages-list] > *, [role="log"] > *';
+      const findMessage = (el) => {
+        if (!(el instanceof Element) || !conversationId() || el.closest(NOT_MESSAGE)) return null;
+        const known = el.closest(HINT);
+        if (known) return known.closest(MSG) || known;
+        const list = el.closest('mws-messages-list, [data-e2e-messages-list], [role="log"], [role="list"]');
+        if (!list) return null;
+        // Climb to the child of the message list that holds the pointer.
+        for (let n = el; n && n !== list; n = n.parentElement) {
+          if (n.parentElement === list) return n;
+        }
+        return null;
+      };
       const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(handlerName);
       if (!bridge) return;
 
@@ -56,7 +85,8 @@ enum TodoMarks {
       const messageId = (w) => {
         const own = w.getAttribute('msg-id') || w.getAttribute('data-msg-id') || w.getAttribute('data-e2e-message-id');
         if (own) return own;
-        const basis = firstText(w, ['mws-relative-timestamp', '.timestamp', 'time']) + '|' + (w.innerText || '').trim();
+        // Text only: relative times like "5 min" change between visits.
+        const basis = (firstText(w, ['mws-text-message-part', '.text-msg-content']) || w.innerText || '').trim();
         let h = 5381;
         for (let i = 0; i < basis.length; i++) h = ((h * 33) ^ basis.charCodeAt(i)) >>> 0;
         return 'fp:' + h.toString(36) + ':' + basis.length;
@@ -100,7 +130,7 @@ enum TodoMarks {
       let marked = new Set(), shownFor = null, hovered = null, hideTimer = null, loadedFor = undefined;
 
       const paint = () => {
-        document.querySelectorAll(MSG).forEach((w) => {
+        document.querySelectorAll(PAINTABLE).forEach((w) => {
           if (marked.has(messageId(w))) w.setAttribute('data-gm-todo', '1'); else w.removeAttribute('data-gm-todo');
         });
       };
@@ -115,7 +145,8 @@ enum TodoMarks {
       };
 
       const place = (w) => {
-        const bubble = w.querySelector('mws-message-part-content, .msg-content, [data-e2e-message-content]') || w;
+        const bubble = w.querySelector('mws-message-part-content, .msg-content, [data-e2e-message-content], '
+          + 'mws-text-message-part, .text-msg-content') || w;
         const r = bubble.getBoundingClientRect();
         mount();
         const on = marked.has(messageId(w));
@@ -133,7 +164,7 @@ enum TodoMarks {
 
       document.addEventListener('mouseover', (e) => {
         if (e.composedPath().includes(host)) { clearTimeout(hideTimer); return; }
-        const w = e.target instanceof Element ? e.target.closest(MSG) : null;
+        const w = findMessage(e.target);
         hovered = w;
         clearTimeout(hideTimer);
         if (w && conversationId()) { if (w !== shownFor) place(w); }
@@ -141,19 +172,25 @@ enum TodoMarks {
       }, true);
       window.addEventListener('wheel', hide, true);
 
+      const toggle = async (w) => {
+        const now = await bridge.postMessage(Object.assign({ action: 'toggle' }, read(w)));
+        const id = messageId(w);
+        if (now === true) marked.add(id); else if (now === false) marked.delete(id);
+        paint();
+        return now === true ? 'added' : 'removed';
+      };
       button.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
         const w = shownFor;
         if (!w || !w.isConnected) return hide();
-        try {
-          const now = await bridge.postMessage(Object.assign({ action: 'toggle' }, read(w)));
-          const id = messageId(w);
-          if (now === true) marked.add(id); else if (now === false) marked.delete(id);
-          paint();
-          place(w);
-        } catch (err) {}
+        try { await toggle(w); place(w); } catch (err) {}
       });
+
+      // Right-click (the app adds "Add to To-Do List" to the menu) and Cmd-T
+      // act on the message last right-clicked or under the pointer.
+      let contextTarget = null;
+      document.addEventListener('contextmenu', (e) => { contextTarget = e.target; }, true);
 
       // Keep marks painted as Google adds messages or you switch chats.
       let pending = false;
@@ -170,6 +207,12 @@ enum TodoMarks {
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       window.__gmTodo = {
         reload,
+        async toggleAt(source) {
+          if (!conversationId()) return 'no-conversation';
+          const w = findMessage(source === 'context' ? contextTarget : hovered);
+          if (!w || !w.isConnected) return 'no-message';
+          try { return await toggle(w); } catch (err) { return 'failed'; }
+        },
         async reveal(conv, msg) {
           if (conversationId() !== conv) {
             history.pushState(null, '', '/web/conversations/' + encodeURIComponent(conv));
@@ -177,7 +220,7 @@ enum TodoMarks {
           }
           for (let i = 0; i < 40; i++) {
             await sleep(150);
-            const w = [...document.querySelectorAll(MSG)].find((el) => messageId(el) === msg);
+            const w = [...document.querySelectorAll(PAINTABLE)].find((el) => messageId(el) === msg);
             if (w) {
               w.scrollIntoView({ block: 'center' });
               w.classList.add('gm-todo-flash');

@@ -8,7 +8,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     private static let userAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    let webView: WKWebView
+    let webView: MessagesWebView
     let notifications = NotificationBridge()
     private let todoBridge = TodoBridge()
     private let filterControl = NSSegmentedControl(labels: ["All", "Unread"], trackingMode: .selectOne,
@@ -34,7 +34,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.userContentController.addScriptMessageHandler(todoBridge, contentWorld: UnreadFilter.world,
                                                              name: TodoMarks.handlerName)
 
-        webView = WKWebView(frame: .zero, configuration: config)
+        webView = MessagesWebView(frame: .zero, configuration: config)
         webView.customUserAgent = Self.userAgent
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsLinkPreview = false
@@ -81,6 +81,8 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
         let savedZoom = UserDefaults.standard.double(forKey: "pageZoom")
         if savedZoom > 0 { webView.pageZoom = savedZoom }
+
+        webView.onToggleTodo = { [weak self] in self?.toggleTodo(at: "context") }
 
         NotificationCenter.default.addObserver(forName: TodoStore.didChange, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
@@ -131,6 +133,29 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     func togglePinCurrentConversation() {
         ConversationMenu.run(.togglePin, in: webView) { [weak self] outcome in
             ConversationMenu.explainFailure(outcome, for: .togglePin, in: self?.window)
+        }
+    }
+
+    /// Adds or removes a message from the To-Do list: the one right-clicked
+    /// ("context") or the one under the pointer ("hover", for Cmd-T).
+    func toggleTodo(at source: String) {
+        TodoMarks.toggle(at: source, in: webView) { [weak self] outcome in
+            guard let window = self?.window else { return }
+            let alert = NSAlert()
+            switch outcome {
+            case "added", "removed": return
+            case "no-conversation":
+                alert.messageText = "Open a conversation first"
+                alert.informativeText = "Then point at a message and press Cmd-T, or right-click it."
+            case "no-message":
+                alert.messageText = "Point at a message first"
+                alert.informativeText = "Rest the pointer on the message you want, then press Cmd-T. "
+                    + "You can also right-click the message and choose Add to To-Do List."
+            default:
+                alert.messageText = "Couldn't add the message"
+                alert.informativeText = "Try reloading the page (Cmd-R), then try again."
+            }
+            alert.beginSheetModal(for: window)
         }
     }
 
