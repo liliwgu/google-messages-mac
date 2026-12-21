@@ -42,6 +42,12 @@ the copy it saves, with its password, in your password manager. If it's lost, ru
 only cost is that macOS asks for permissions once more after the next update. Without the secrets the
 build falls back to ad-hoc signing, which changes with every build.
 
+Because the certificate has no Apple Team ID, macOS would refuse to load the bundled updater
+(Sparkle) into the app. So builds signed with it also carry `com.apple.security.cs.disable-library-validation`,
+which turns off that one same-developer check. The frameworks the app loads all live inside its own signed
+bundle, and the sandbox and the hardened runtime's other protections stay on. Ad-hoc and Developer ID builds
+don't get this entitlement. A Developer ID would remove the need for it.
+
 The certificate is self-made, not an Apple Developer ID, so macOS still asks you to click **Open Anyway**
 the first time you open a downloaded copy. To sign with an Apple Developer ID instead (removes that
 warning, needs a paid Apple developer account), set `SIGN_IDENTITY` before building:

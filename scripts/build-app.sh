@@ -45,12 +45,43 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 ID="${SIGN_IDENTITY:--}"
 # Apple's timestamp service only accepts Apple-issued certificates.
 case "$ID" in "Developer ID"*) TS="--timestamp" ;; *) TS="--timestamp=none" ;; esac
-codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
-codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE/Versions/B/Autoupdate"
-codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE/Versions/B/Updater.app"
+
+# macOS lets an app load a framework (here Sparkle) only if both carry the same Apple Team ID.
+# Apple-issued Developer ID certificates have one, and ad-hoc builds are exempt, but the app's own
+# self-made certificate has none, so macOS refuses Sparkle and the app can't open. For that case
+# only, the app and Sparkle's helpers get the one entitlement that switches this check off. Every
+# framework the app loads is inside its own signed bundle; the sandbox and the hardened runtime's
+# other protections (no injected libraries via DYLD_ variables, no unsigned code) stay on.
+ENTITLEMENTS="Resources/GoogleMessages.entitlements"
+HELPER_ENTITLEMENTS=""
+case "$ID" in
+  "-"|"Developer ID"*) ;;
+  *)
+    ENTITLEMENTS="build/GoogleMessages-selfsigned.entitlements"
+    cp Resources/GoogleMessages.entitlements "$ENTITLEMENTS"
+    /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" "$ENTITLEMENTS"
+    HELPER_ENTITLEMENTS="build/helper-selfsigned.entitlements"
+    cat > "$HELPER_ENTITLEMENTS" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>
+PLIST
+    ;;
+esac
+
+sign_helper() {
+  if [ -n "$HELPER_ENTITLEMENTS" ]; then
+    codesign --force --options runtime "$TS" --entitlements "$HELPER_ENTITLEMENTS" --sign "$ID" "$1"
+  else
+    codesign --force --options runtime "$TS" --sign "$ID" "$1"
+  fi
+}
+sign_helper "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
+sign_helper "$SPARKLE/Versions/B/Autoupdate"
+sign_helper "$SPARKLE/Versions/B/Updater.app"
 codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE"
 codesign --force --options runtime "$TS" \
-  --entitlements Resources/GoogleMessages.entitlements \
+  --entitlements "$ENTITLEMENTS" \
   --sign "$ID" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 
