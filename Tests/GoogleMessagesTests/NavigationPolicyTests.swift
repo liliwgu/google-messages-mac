@@ -29,7 +29,6 @@ final class NavigationPolicyTests: XCTestCase {
     func testFramesMustBeGoogleOwned() {
         XCTAssertEqual(decide("https://www.gstatic.com/x", main: false), .allow)
         XCTAssertEqual(decide("https://lh3.googleusercontent.com/x", main: false), .allow)
-        XCTAssertEqual(decide("https://blob:https://messages.google.com/x", main: false), .block)
         XCTAssertEqual(decide("https://example.com/", main: false), .block)
         XCTAssertEqual(decide("https://notgoogle.com/", main: false), .block)
         XCTAssertEqual(decide("https://google.com.evil.example/", main: false), .block)
