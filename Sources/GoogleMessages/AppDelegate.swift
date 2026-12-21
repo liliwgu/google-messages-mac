@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidFinishLaunching(_ notification: Notification) {
         windowController = MainWindowController()
         NSApp.mainMenu = MainMenu.build(target: self)
+        MenuBarItem.shared.install(target: self)
         windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
         if let problem = TodoStore.shared.loadError {
@@ -45,6 +46,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func exportTodos(_ sender: Any?) { TodoBackup.export(from: NSApp.keyWindow) }
     @objc func importTodos(_ sender: Any?) { TodoBackup.importBackup(into: NSApp.keyWindow) }
+    @objc func toggleMenuBarIcon(_ sender: Any?) {
+        MenuBarItem.isOn.toggle()
+        MenuBarItem.shared.refresh()
+    }
+    @objc func quitFromMenuBar(_ sender: Any?) { NSApp.terminate(sender) }
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func clearCacheAndReload(_ sender: Any?) { windowController.clearCacheAndReload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
@@ -69,6 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         if item.action == #selector(togglePeekOnHover(_:)) {
             item.state = PeekPreview.isOn ? .on : .off
+        }
+        if item.action == #selector(toggleMenuBarIcon(_:)), item.title == "Show in Menu Bar" {
+            item.state = MenuBarItem.isOn ? .on : .off
         }
         if item.action == #selector(toggleInlineMedia(_:)) {
             item.state = InlineMedia.isOn ? .on : .off
