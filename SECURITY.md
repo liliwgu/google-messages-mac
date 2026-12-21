@@ -4,6 +4,8 @@ What the app does to keep your messages safe:
 
 | Protection | How |
 | --- | --- |
+| Touch ID lock | The app opens locked and locks again when your Mac sleeps or locks its screen, and after it's been left alone for 5 minutes (change it in **Messages for Web > Lock After**). Unlocking takes Touch ID or your Mac password. While locked, the conversations are hidden (not just covered), the To-Do list is closed, and menu actions that show or change messages are off. Turning the lock off also asks for Touch ID. Notifications still arrive while it's locked. |
+| Hidden from screenshots and screen sharing | Both windows ask macOS to leave them out of screenshots, recordings and screen sharing. On macOS 15.4 and later Apple no longer guarantees this for every capture tool, so treat it as an extra layer, not a promise; use **Lock Now** (Cmd-L) before sharing your screen. |
 | Only Google Messages loads in the window | Top-level pages are limited to `messages.google.com` (and `accounts.google.com` for Google-account pairing). Embedded frames must be Google-owned. Everything else is blocked. |
 | Links open in your browser | Clicked links to other sites open in your default browser, never inside the app. Page-initiated redirects to other sites are blocked, not opened. |
 | HTTPS only | Any non-HTTPS page is refused inside the app. |

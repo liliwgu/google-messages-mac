@@ -14,6 +14,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     private let filterControl = NSSegmentedControl(labels: ["All", "Unread"], trackingMode: .selectOne,
                                                    target: nil, action: nil)
     private var titleObservation: NSKeyValueObservation?
+    private let lockView = LockView()
 
     init() {
         let config = WKWebViewConfiguration()
@@ -49,7 +50,17 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         window.title = "Messages"
         window.minSize = NSSize(width: 480, height: 400)
         window.isReleasedWhenClosed = false  // closing only hides it
-        window.contentView = webView
+        // Keep the window out of screenshots and screen sharing where macOS allows it.
+        window.sharingType = .none
+        // The page, with the lock screen on top of it while the app is locked.
+        let container = NSView(frame: window.contentLayoutRect)
+        webView.frame = container.bounds
+        webView.autoresizingMask = [.width, .height]
+        lockView.frame = container.bounds
+        lockView.autoresizingMask = [.width, .height]
+        container.addSubview(webView)
+        container.addSubview(lockView)
+        window.contentView = container
         window.setFrameAutosaveName("MainWindow")
         if !window.setFrameUsingName("MainWindow") { window.center() }
 
@@ -94,6 +105,12 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
         webView.onToggleTodo = { [weak self] in self?.toggleTodo(at: "context") }
 
+        lockView.onUnlock = { AppLock.shared.unlock() }
+        NotificationCenter.default.addObserver(forName: AppLock.didChange, object: nil, queue: .main) { [weak self] _ in
+            self?.showLockState()
+        }
+        showLockState()
+
         NotificationCenter.default.addObserver(forName: TodoStore.didChange, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             TodoMarks.refresh(self.webView)
@@ -119,6 +136,15 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Covers the page with the lock screen, or uncovers it. The page is also
+    /// hidden while locked, so VoiceOver and the like can't read it either.
+    private func showLockState() {
+        let locked = AppLock.shared.isLocked
+        lockView.isHidden = !locked
+        webView.isHidden = locked
+        window?.makeFirstResponder(locked ? lockView : webView)
     }
 
     func newConversation() {

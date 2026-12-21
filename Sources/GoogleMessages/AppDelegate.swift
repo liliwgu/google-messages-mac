@@ -8,16 +8,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppLock.shared.start()
         windowController = MainWindowController()
         NSApp.mainMenu = MainMenu.build(target: self)
         windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
+        NotificationCenter.default.addObserver(self, selector: #selector(lockChanged(_:)),
+                                               name: AppLock.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(appActivated(_:)),
+                                               name: NSApplication.didBecomeActiveNotification, object: nil)
         if let problem = TodoStore.shared.loadError {
             let alert = NSAlert()
             alert.messageText = "Couldn't read your to-do list"
             alert.informativeText = "A copy of the file was kept next to it, so nothing is lost.\n\n\(problem)"
             alert.runModal()
         }
+    }
+
+    // While locked, the To-Do list (which holds message text) is put away too.
+    @objc private func lockChanged(_ note: Notification) {
+        if AppLock.shared.isLocked { todoListController.window?.orderOut(nil) }
+    }
+
+    // Coming back to a locked app asks for Touch ID right away.
+    @objc private func appActivated(_ note: Notification) {
+        DispatchQueue.main.async { AppLock.shared.unlockOnReturn() }
     }
 
     // Closing the window keeps the app running so notifications keep arriving.
@@ -51,6 +66,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
     @objc func actualSize(_ sender: Any?) { windowController.setZoom(1.0) }
 
+    @objc func lockNow(_ sender: Any?) { AppLock.shared.lock() }
+    @objc func toggleAppLock(_ sender: Any?) { AppLock.shared.setEnabled(!AppLock.shared.isEnabled) }
+    @objc func setLockMinutes(_ sender: NSMenuItem) { AppLock.shared.minutes = sender.tag }
+
     @objc func toggleOpenAtLogin(_ sender: Any?) {
         let service = SMAppService.mainApp
         do {
@@ -63,7 +82,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
+    /// Actions that show or change messages, or the to-do list. Off while locked.
+    private static let lockedActions: Set<Selector> = [
+        #selector(newConversation(_:)), #selector(markUnread(_:)), #selector(togglePin(_:)),
+        #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
+        #selector(importTodos(_:)), #selector(reloadPage(_:)), #selector(clearCacheAndReload(_:)),
+    ]
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleAppLock(_:)) {
+            item.state = AppLock.shared.isEnabled ? .on : .off
+        }
+        if item.action == #selector(setLockMinutes(_:)) {
+            item.state = AppLock.shared.minutes == item.tag ? .on : .off
+            return AppLock.shared.isEnabled
+        }
+        if item.action == #selector(lockNow(_:)) {
+            return AppLock.shared.isEnabled && !AppLock.shared.isLocked
+        }
+        if let action = item.action, Self.lockedActions.contains(action), AppLock.shared.isLocked {
+            return false
+        }
         if item.action == #selector(toggleUnreadOnly(_:)) {
             item.state = UnreadFilter.isOn ? .on : .off
         }
