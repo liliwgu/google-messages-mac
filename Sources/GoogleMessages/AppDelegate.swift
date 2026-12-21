@@ -3,6 +3,7 @@ import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var windowController: MainWindowController!
+    let updater = Updater()
     private lazy var todoListController = TodoListWindowController { [weak self] item in
         self?.windowController.reveal(item)
     }
@@ -13,8 +14,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         TodoAutoBackup.start()
         NSApp.mainMenu = MainMenu.build(target: self)
         MenuBarItem.shared.install(target: self)
-        windowController.showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        updater.start()
+        // After a quiet restart for an update, reopen in the background instead of jumping in front of you.
+        if UserDefaults.standard.bool(forKey: Updater.quietRelaunchKey) {
+            UserDefaults.standard.removeObject(forKey: Updater.quietRelaunchKey)
+            windowController.window?.orderBack(nil)
+        } else {
+            windowController.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(lockChanged(_:)),
                                                name: AppLock.didChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(appActivated(_:)),
@@ -48,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     // MARK: - Menu actions
 
+    @objc func checkForUpdates(_ sender: Any?) { updater.checkForUpdates(sender) }
     @objc func showMainWindow(_ sender: Any?) { windowController.bringToFront() }
     @objc func newConversation(_ sender: Any?) { windowController.newConversation() }
     @objc func toggleUnreadOnly(_ sender: Any?) { windowController.setUnreadOnly(!UnreadFilter.isOn) }
@@ -117,6 +126,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     ]
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(checkForUpdates(_:)) {
+            return updater.canCheckForUpdates
+        }
         if item.action == #selector(backupStatus(_:)) {
             item.title = TodoAutoBackup.statusLine
             return false

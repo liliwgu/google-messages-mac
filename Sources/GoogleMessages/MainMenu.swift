@@ -24,6 +24,7 @@ enum MainMenu {
 
         _ = submenu(appName, [
             item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            item("Check for Updates\u{2026}", #selector(AppDelegate.checkForUpdates(_:)), "", target: target),
             .separator(),
             item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin(_:)), "", target: target),
             item("Ask Before Opening Every Link Again", #selector(AppDelegate.forgetTrustedLinkSites(_:)), "", target: target),

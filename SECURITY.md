@@ -26,6 +26,8 @@ What the app does to keep your messages safe:
 | To-do backup is encrypted | File > Export To-Dos encrypts the list with AES-256-GCM using a key made from your password (PBKDF2-SHA256, random salt, 600,000 rounds). The password is never stored. Without it the file can't be read, and a changed file is refused on import. |
 | Inline media stays in memory | View > Show Media Inline plays videos, GIFs, voice messages and photos inside the conversation. It presses Google's own download arrow for each media attachment and catches the file before it would be saved, then plays it from memory. Nothing is written to disk, and it only uses Google's own request for the file. This script has to run in the page's own script world (the file only exists there), so it touches only media attachments in the open conversation and builds the player without HTML text, so a file name can't inject code. Files over 40 MB wait for you to click Load. A file is fetched only when it scrolls near the screen, and the app keeps at most 24 recent files (200 MB) in memory, letting older ones go. |
 | Automatic to-do backups are encrypted | **File > Turn On Automatic Backup** writes the same encrypted file as Export To-Dos to one folder you pick, after each change. The password is kept in this Mac's Keychain, readable only while you're logged in and never synced; the app can reach only that one folder (a sandbox bookmark). Old weekly copies it made are the only files it ever removes there. |
+| Updates must be signed | The app updates itself with [Sparkle](https://sparkle-project.org), pinned to one exact version and checked by checksum when it's built. It only installs a download whose EdDSA (Ed25519) signature matches the public key built into the app, and it checks that signature before unpacking anything. The private key exists only as the `SPARKLE_PRIVATE_KEY` secret in this repo's GitHub settings, where GitHub Actions uses it to sign each release. Updates come over HTTPS from this repo's GitHub releases. |
+| Updater has one small opening in the sandbox | A sandboxed app can't replace itself in Applications, so the app may contact Sparkle's own installer service (two named services, nothing else) to swap in a verified update. Sparkle's separate download service is removed; the app downloads with its existing network access. |
 | No developer tools | The web inspector is turned off. |
 | Little data of its own | Besides WebKit's normal cookies and site storage, the app stores only your to-do list (above), all inside the sandbox container. Your messages stay on your phone. |
 
@@ -37,6 +39,13 @@ By default the build is ad-hoc signed, which is fine for your own Mac. To sign w
 ```sh
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/build-app.sh
 ```
+
+## Update signing key
+
+The `SPARKLE_PRIVATE_KEY` secret can't be read back out of GitHub, and no other copy is kept. If it's ever
+lost or you think it leaked: make a new key pair, put the new public key in `SUPublicEDKey` in
+`Resources/Info.plist`, save the new private key (base64 of the 32-byte Ed25519 seed) as the secret, and
+install the next build by hand once. Builds signed with the old key are then refused.
 
 ## If you lose your Mac
 

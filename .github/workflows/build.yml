@@ -14,7 +14,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build app
+        env:
+          APP_BUILD: ${{ github.run_number }}
         run: ./scripts/build-app.sh
+      # Catches a framework that won't load (the app would crash at once). Runs it for a few seconds.
+      - name: Check the app starts
+        run: |
+          "build/Messages for Web.app/Contents/MacOS/GoogleMessages" &
+          PID=$!
+          sleep 8
+          kill -0 "$PID" || { echo "app exited at launch"; exit 1; }
+          kill "$PID"
       - name: Check signature and sandbox
         run: |
           codesign -d --entitlements - --xml "build/Messages for Web.app" | plutil -p -
@@ -38,5 +48,44 @@ jobs:
           VERSION="v0.1.${{ github.run_number }}"
           gh release create "$VERSION" build/Messages-for-Web.zip \
             --target "$GITHUB_SHA" --title "$VERSION" \
-            --notes "Download Messages-for-Web.zip, unzip, and drag the app into Applications. See the README for first-launch steps." \
+            --notes "Download Messages-for-Web.zip, unzip, and drag the app into Applications. See the README for first-launch steps. Installed copies update themselves." \
             --repo "$GITHUB_REPOSITORY"
+      # The update feed. The installed app reads appcast.xml from the latest release and only
+      # installs a zip whose EdDSA signature matches the public key built into it (SUPublicEDKey).
+      # The private key lives only in the SPARKLE_PRIVATE_KEY repository secret.
+      - name: Sign update and publish feed
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
+            echo "::warning::SPARKLE_PRIVATE_KEY secret is not set, so this build won't be offered as an automatic update."
+            exit 0
+          fi
+          # Sparkle's signing tool, from the same release the app uses, checked against a pinned hash.
+          curl -sSfL -o sparkle.tar.xz https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-2.11.0.tar.xz
+          echo "34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e  sparkle.tar.xz" | shasum -a 256 -c -
+          mkdir sparkle && tar -xJf sparkle.tar.xz -C sparkle ./bin/sign_update
+          SIG_ATTRS="$(printf '%s\n' "$SPARKLE_PRIVATE_KEY" | sparkle/bin/sign_update --ed-key-file - build/Messages-for-Web.zip)"
+          echo "$SIG_ATTRS" | grep -q 'sparkle:edSignature=' || { echo "signing failed"; exit 1; }
+          BUILD="${{ github.run_number }}"
+          VERSION="v0.1.$BUILD"
+          cat > build/appcast.xml <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Messages for Web</title>
+              <item>
+                <title>$VERSION</title>
+                <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+                <sparkle:version>$BUILD</sparkle:version>
+                <sparkle:shortVersionString>0.1.$BUILD</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+                <enclosure url="https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/Messages-for-Web.zip" type="application/octet-stream" $SIG_ATTRS/>
+              </item>
+            </channel>
+          </rss>
+          XML
+          xmllint --noout build/appcast.xml
+          gh release upload "$VERSION" build/appcast.xml --repo "$GITHUB_REPOSITORY"
