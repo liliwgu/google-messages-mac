@@ -25,40 +25,111 @@ enum UnreadFilter {
     (() => {
       if (window.__gmUnread) return;
       const ITEM = 'mws-conversation-list-item';
+      const html = document.documentElement;
       const style = document.createElement('style');
       style.textContent = `
-        html.gm-unread-only ${ITEM}[data-gm-read="1"] { display: none !important; }
+        html.gm-unread-only:not(.gm-unread-loading) ${ITEM}[data-gm-read="1"] { display: none !important; }
+        html.gm-unread-loading [data-gm-scroller] { opacity: 0 !important; }
         #gm-unread-empty { display: none; padding: 24px; text-align: center; opacity: .7; font: 14px -apple-system, sans-serif; }
-        html.gm-unread-only.gm-none-unread #gm-unread-empty { display: block; }
+        html.gm-unread-only.gm-none-unread:not(.gm-unread-loading) #gm-unread-empty { display: block; }
+        #gm-unread-loading { position: fixed; z-index: 2147483647; display: flex; align-items: flex-start; justify-content: center;
+          padding-top: 32px; box-sizing: border-box; font: 14px -apple-system, sans-serif; opacity: .75; pointer-events: none; }
       `;
-      document.documentElement.appendChild(style);
+      html.appendChild(style);
 
       // Several signals, because Google can change its page markup.
-      const isUnread = (item) =>
-        !!item.querySelector('[data-e2e-is-unread="true"]') ||
-        item.getAttribute('data-e2e-is-unread') === 'true' ||
-        !!item.querySelector('[class*="unread"]') ||
-        /\\bunread\\b/i.test(item.getAttribute('aria-label') || '') ||
-        !!item.querySelector('[aria-label*="nread"]');
+      const isUnread = (item) => {
+        if (item.querySelector('[data-e2e-is-unread="true"]') ||
+            item.getAttribute('data-e2e-is-unread') === 'true' ||
+            item.querySelector('[class*="unread"]') ||
+            /\bunread\b/i.test(item.getAttribute('aria-label') || '') ||
+            item.querySelector('[aria-label*="nread"]')) return true;
+        // Last resort: Google draws an unread chat's name in bold.
+        const name = item.querySelector('[data-e2e-conversation-name], .name, h3, h2');
+        return !!name && parseInt(getComputedStyle(name).fontWeight, 10) >= 600;
+      };
       // Never hide the conversation you have open.
       const isSelected = (item) =>
         !!item.querySelector('[aria-selected="true"], .selected') || item.classList.contains('selected');
+
+      let on = false;
+      let loadedOnce = false;
 
       const refresh = () => {
         const items = document.querySelectorAll(ITEM);
         let unread = 0;
         items.forEach((item) => {
-          const keep = isUnread(item) || isSelected(item);
-          if (isUnread(item)) unread++;
-          if (keep) item.removeAttribute('data-gm-read'); else item.setAttribute('data-gm-read', '1');
+          const u = isUnread(item);
+          if (u) unread++;
+          if (u || isSelected(item)) item.removeAttribute('data-gm-read'); else item.setAttribute('data-gm-read', '1');
         });
-        document.documentElement.classList.toggle('gm-none-unread', items.length > 0 && unread === 0);
+        html.classList.toggle('gm-none-unread', items.length > 0 && unread === 0);
         const list = items[0] && items[0].parentElement;
         if (list && !document.getElementById('gm-unread-empty')) {
           const empty = document.createElement('div');
           empty.id = 'gm-unread-empty';
           empty.textContent = 'No unread conversations';
           list.prepend(empty);
+        }
+        if (on && !loadedOnce && items.length) { loadedOnce = true; loadOlder(); }
+      };
+
+      // Google only puts the newest few dozen chats on the page and adds older
+      // ones as you scroll down. With read chats hidden the list is too short
+      // to scroll, so older unread chats would never load. While the filter is
+      // on, scroll the full (hidden-from-view) list to the bottom until Google
+      // stops adding chats, then filter it.
+      const MAX_ITEMS = 1500, MAX_ROUNDS = 80, ROUND_WAIT_MS = 1500;
+      const scroller = () => {
+        const first = document.querySelector(ITEM);
+        for (let el = first && first.parentElement; el && el !== document.body; el = el.parentElement) {
+          const oy = getComputedStyle(el).overflowY;
+          if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && el.clientHeight > 0) return el;
+        }
+        return null;
+      };
+      const count = () => document.querySelectorAll(ITEM).length;
+      const waitForMore = (before) => new Promise((resolve) => {
+        const started = Date.now();
+        const tick = () => {
+          if (count() > before || Date.now() - started > ROUND_WAIT_MS || !on) resolve();
+          else setTimeout(tick, 100);
+        };
+        setTimeout(tick, 100);
+      });
+      let loading = false;
+      const loadOlder = async () => {
+        if (loading || !on) return;
+        const sc = scroller();
+        if (!sc) return;
+        loading = true;
+        sc.setAttribute('data-gm-scroller', '');
+        const r = sc.getBoundingClientRect();
+        const note = document.createElement('div');
+        note.id = 'gm-unread-loading';
+        note.textContent = 'Finding older unread chats\u2026';
+        Object.assign(note.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+        document.body.appendChild(note);
+        html.classList.add('gm-unread-loading');
+        try {
+          let last = -1, still = 0;
+          for (let round = 0; round < MAX_ROUNDS && on; round++) {
+            const n = count();
+            if (n >= MAX_ITEMS) break;
+            if (n === last) { if (++still >= 2) break; } else { still = 0; last = n; }
+            const items = document.querySelectorAll(ITEM);
+            const end = items[items.length - 1];
+            if (end) end.scrollIntoView({ block: 'end' });
+            sc.scrollTop = sc.scrollHeight;
+            sc.dispatchEvent(new Event('scroll'));
+            await waitForMore(n);
+          }
+        } finally {
+          sc.scrollTop = 0;
+          html.classList.remove('gm-unread-loading');
+          note.remove();
+          loading = false;
+          refresh();
         }
       };
 
@@ -67,11 +138,16 @@ enum UnreadFilter {
         if (pending) return;
         pending = true;
         requestAnimationFrame(() => { pending = false; refresh(); });
-      }).observe(document.documentElement, { subtree: true, childList: true, attributes: true,
+      }).observe(html, { subtree: true, childList: true, attributes: true,
         attributeFilter: ['class', 'aria-selected', 'data-e2e-is-unread', 'aria-label'] });
 
       window.__gmUnread = {
-        set(on) { document.documentElement.classList.toggle('gm-unread-only', !!on); refresh(); }
+        set(value) {
+          on = !!value;
+          html.classList.toggle('gm-unread-only', on);
+          if (!on) loadedOnce = false;
+          refresh();
+        }
       };
       refresh();
     })();
