@@ -4,8 +4,8 @@ import WebKit
 /// Actions that click an option in Google's own conversation menu, the same as
 /// doing it by hand, so the change is made by Google and syncs with your phone:
 ///
-/// - Cmd-U, Mark as Unread: clicks "Mark as unread", then goes back to the
-///   conversation list so the open chat doesn't mark itself read again.
+/// - Cmd-U, Mark as Unread: clicks "Mark as unread". KeepUnread sees that
+///   click and closes the chat, so it doesn't mark itself read again.
 /// - Cmd-P, Pin or Unpin: clicks "Pin" or "Unpin". Pinned conversations are
 ///   kept by Google, so they match the pins on your phone.
 ///
@@ -24,7 +24,6 @@ enum ConversationMenu {
             case .togglePin: return "\\b(un)?pin\\b"
             }
         }
-        var leavesChat: Bool { self == .markUnread }
     }
 
     enum Outcome: Equatable {
@@ -32,7 +31,7 @@ enum ConversationMenu {
     }
 
     static func run(_ action: Action, in webView: WKWebView, completion: @escaping (Outcome) -> Void) {
-        let args: [String: Any] = ["pattern": action.pattern, "leave": action.leavesChat]
+        let args: [String: Any] = ["pattern": action.pattern]
         webView.callAsyncJavaScript(source, arguments: args, in: nil, in: UnreadFilter.world) { result in
             let raw = ((try? result.get()) as? String) ?? "no-option"
             switch raw {
@@ -77,12 +76,6 @@ enum ConversationMenu {
         if (option) {
           const label = (option.textContent || '').match(wanted)[0].toLowerCase().replace(/\\s+/g, ' ');
           option.click();
-          await sleep(150);
-          if (leave) {
-            // Leave the chat so it isn't marked read again while it's open.
-            history.pushState(null, '', '/web/conversations');
-            window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
-          }
           return 'ok:' + label;
         }
       }

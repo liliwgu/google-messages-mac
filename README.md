@@ -83,8 +83,9 @@ and the latest message in full. The chat isn't opened, so it stays unread and no
 Only the latest message is available this way, because Google loads older messages only when a chat is opened.
 Turn it off under **View > Preview on Hover**.
 
-If you did open a chat and want it back in your unread list, press **Cmd-U**. This uses Google's own
-"Mark as unread", so the other person may already have seen a read receipt from when you opened it.
+If you did open a chat and want it back in your unread list, press **Cmd-U**, or pick
+"Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
+while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
 
 ## Pin conversations
 
