@@ -89,6 +89,16 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
             TodoMarks.refresh(self.webView)
         }
 
+        // Closing the window (or hiding the app) counts as leaving the open chat,
+        // so it no longer stays in the Unread list when you come back.
+        for (name, object) in [(NSWindow.willCloseNotification, window as AnyObject),
+                               (NSApplication.didHideNotification, NSApp as AnyObject)] {
+            NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                UnreadFilter.releaseOpenChat(in: self.webView)
+            }
+        }
+
         webView.load(URLRequest(url: Self.messagesURL))
     }
 

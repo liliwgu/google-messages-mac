@@ -16,6 +16,13 @@ enum UnreadFilter {
         WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world)
     }
 
+    /// Called when the window closes or the app is hidden: the chat that is
+    /// open stops being kept in the Unread list, as if you had switched chats.
+    static func releaseOpenChat(in webView: WKWebView) {
+        webView.evaluateJavaScript("window.__gmUnread && window.__gmUnread.releaseOpen();",
+                                   in: nil, in: world) { _ in }
+    }
+
     static func apply(to webView: WKWebView) {
         webView.evaluateJavaScript("window.__gmUnread && window.__gmUnread.set(\(isOn));",
                                    in: nil, in: world) { _ in }
@@ -52,16 +59,25 @@ enum UnreadFilter {
       const isSelected = (item) =>
         !!item.querySelector('[aria-selected="true"], .selected') || item.classList.contains('selected');
 
+      // Key of an open chat that should no longer be kept (window was closed).
+      const keyOf = (item) => {
+        const a = item.querySelector('a[href]');
+        return (a && a.getAttribute('href')) || (item.textContent || '').trim().slice(0, 80);
+      };
+      let released = null;
+
       let on = false;
       let loadedOnce = false;
 
       const refresh = () => {
         const items = document.querySelectorAll(ITEM);
+        // Once you open a different chat, forget the released one.
+        if (released !== null && ![...items].some((i) => isSelected(i) && keyOf(i) === released)) released = null;
         let unread = 0;
         items.forEach((item) => {
           const u = isUnread(item);
           if (u) unread++;
-          if (u || isSelected(item)) item.removeAttribute('data-gm-read'); else item.setAttribute('data-gm-read', '1');
+          if (u || (isSelected(item) && keyOf(item) !== released)) item.removeAttribute('data-gm-read'); else item.setAttribute('data-gm-read', '1');
         });
         html.classList.toggle('gm-none-unread', items.length > 0 && unread === 0);
         const list = items[0] && items[0].parentElement;
@@ -142,6 +158,11 @@ enum UnreadFilter {
         attributeFilter: ['class', 'aria-selected', 'data-e2e-is-unread', 'aria-label'] });
 
       window.__gmUnread = {
+        releaseOpen() {
+          const open = [...document.querySelectorAll(ITEM)].find(isSelected);
+          released = open ? keyOf(open) : null;
+          refresh();
+        },
         set(value) {
           on = !!value;
           html.classList.toggle('gm-unread-only', on);
