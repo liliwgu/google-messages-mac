@@ -27,6 +27,11 @@ enum MainMenu {
             .separator(),
             item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin(_:)), "", target: target),
             item("Ask Before Opening Every Link Again", #selector(AppDelegate.forgetTrustedLinkSites(_:)), "", target: target),
+            notificationPreviewItem(target: target),
+            .separator(),
+            item("Lock Now", #selector(AppDelegate.lockNow(_:)), "l", target: target),
+            item("Require Touch ID", #selector(AppDelegate.toggleAppLock(_:)), "", target: target),
+            lockAfterItem(target: target),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -80,5 +85,41 @@ enum MainMenu {
         NSApp.windowsMenu = windowMenu
 
         return main
+    }
+
+    /// "Notification Previews" submenu: how much of a new message notifications show.
+    private static func notificationPreviewItem(target: AppDelegate) -> NSMenuItem {
+        let menu = NSMenu(title: "Notification Previews")
+        for preview in NotificationBridge.Preview.allCases {
+            let i = NSMenuItem(title: preview.title, action: #selector(AppDelegate.setNotificationPreview(_:)),
+                               keyEquivalent: "")
+            i.tag = preview.rawValue
+            i.target = target
+            menu.addItem(i)
+        }
+        let holder = NSMenuItem(title: "Notification Previews", action: nil, keyEquivalent: "")
+        holder.submenu = menu
+        return holder
+    }
+
+    /// "Lock After" submenu: how long the app may sit unused before it locks.
+    private static func lockAfterItem(target: AppDelegate) -> NSMenuItem {
+        let menu = NSMenu(title: "Lock After")
+        for minutes in AppLock.minuteChoices {
+            let title: String
+            switch minutes {
+            case 0: title = "Only When Mac Sleeps or Locks"
+            case 60: title = "1 Hour"
+            case 1: title = "1 Minute"
+            default: title = "\(minutes) Minutes"
+            }
+            let i = NSMenuItem(title: title, action: #selector(AppDelegate.setLockMinutes(_:)), keyEquivalent: "")
+            i.tag = minutes
+            i.target = target
+            menu.addItem(i)
+        }
+        let holder = NSMenuItem(title: "Lock After", action: nil, keyEquivalent: "")
+        holder.submenu = menu
+        return holder
     }
 }
