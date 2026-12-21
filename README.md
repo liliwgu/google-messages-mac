@@ -70,6 +70,12 @@ and scan the code in the window. Pairing is remembered across restarts.
 
 Turn on **Open at Login** from the app menu.
 
+## Videos and media play in the conversation
+
+Videos, GIFs, voice messages and photos that Google shows only as a file with a download arrow now play
+right under that file in the chat. Files over 40 MB show a **Load** button instead of loading by themselves.
+Nothing is saved to your Mac. Turn it off under **View > Show Media Inline**.
+
 ## Peek at a message without reading it
 
 Rest the pointer on a conversation in the list for half a second and a popover shows the sender, time
