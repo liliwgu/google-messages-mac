@@ -51,6 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
     @objc func actualSize(_ sender: Any?) { windowController.setZoom(1.0) }
 
+    @objc func setNotificationPreview(_ sender: NSMenuItem) {
+        NotificationBridge.preview = NotificationBridge.Preview(rawValue: sender.tag) ?? .nameOnly
+    }
+
     @objc func toggleOpenAtLogin(_ sender: Any?) {
         let service = SMAppService.mainApp
         do {
@@ -64,6 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(setNotificationPreview(_:)) {
+            item.state = NotificationBridge.preview.rawValue == item.tag ? .on : .off
+        }
         if item.action == #selector(toggleUnreadOnly(_:)) {
             item.state = UnreadFilter.isOn ? .on : .off
         }

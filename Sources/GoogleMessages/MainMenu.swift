@@ -26,6 +26,7 @@ enum MainMenu {
             item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
             .separator(),
             item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin(_:)), "", target: target),
+            notificationPreviewItem(target: target),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -79,5 +80,20 @@ enum MainMenu {
         NSApp.windowsMenu = windowMenu
 
         return main
+    }
+
+    /// "Notification Previews" submenu: how much of a new message notifications show.
+    private static func notificationPreviewItem(target: AppDelegate) -> NSMenuItem {
+        let menu = NSMenu(title: "Notification Previews")
+        for preview in NotificationBridge.Preview.allCases {
+            let i = NSMenuItem(title: preview.title, action: #selector(AppDelegate.setNotificationPreview(_:)),
+                               keyEquivalent: "")
+            i.tag = preview.rawValue
+            i.target = target
+            menu.addItem(i)
+        }
+        let holder = NSMenuItem(title: "Notification Previews", action: nil, keyEquivalent: "")
+        holder.submenu = menu
+        return holder
     }
 }

@@ -72,7 +72,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         webView.navigationDelegate = self
         webView.uiDelegate = self
 
-        notifications.onActivate = { [weak self] in self?.bringToFront() }
+        notifications.onActivate = { [weak self] id, title in self?.openFromNotification(id: id, title: title) }
         notifications.requestAuthorization()
 
         titleObservation = webView.observe(\.title, options: [.new]) { _, change in
@@ -100,6 +100,35 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
+
+    /// A notification was clicked: bring the window forward and open its chat.
+    /// First the click goes to the page's own notification, so Google opens
+    /// the chat itself. If the page had no click handler, the chat whose name
+    /// matches the notification's title is opened from the list instead.
+    func openFromNotification(id: String, title: String) {
+        bringToFront()
+        guard !id.isEmpty else { return }
+        webView.callAsyncJavaScript("return window.__gmNotifyClicked ? window.__gmNotifyClicked(id) : false;",
+                                    arguments: ["id": id], in: nil, in: .page) { [weak self] result in
+            let handled = ((try? result.get()) as? Bool) ?? false
+            guard !handled, !title.isEmpty, let self else { return }
+            self.webView.callAsyncJavaScript(Self.openChatByNameScript, arguments: ["name": title],
+                                             in: nil, in: UnreadFilter.world) { _ in }
+        }
+    }
+
+    /// Opens the conversation in the list whose name is exactly `name`.
+    private static let openChatByNameScript = """
+    const want = name.trim().toLowerCase();
+    for (const row of document.querySelectorAll('mws-conversation-list-item')) {
+      const el = row.querySelector('[data-e2e-conversation-name], .name, h3, h2');
+      if (el && el.textContent.trim().toLowerCase() === want) {
+        (row.querySelector('a[href*="/web/conversations/"]') || row).click();
+        return true;
+      }
+    }
+    return false;
+    """
 
     func newConversation() {
         bringToFront()
