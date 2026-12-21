@@ -24,5 +24,21 @@
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <!-- Automatic updates (Sparkle). The feed is the appcast.xml attached to the latest GitHub release.
+         An update is installed only if it is signed with the private key matching SUPublicEDKey. -->
+    <key>SUFeedURL</key>
+    <string>https://github.com/liliwgu/google-messages-mac/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>XjZQoPpaXFw6gBcrAVErCcvINMjXpnm4OROv0chp/YU=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUAutomaticallyUpdate</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>3600</integer>
+    <key>SUEnableInstallerLauncherService</key>
+    <true/>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
 </dict>
 </plist>

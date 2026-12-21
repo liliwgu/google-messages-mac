@@ -16,6 +16,16 @@ A small native macOS app that wraps [Google Messages for web](https://messages.g
 
 The app is ad-hoc signed for personal use (see [SECURITY.md](SECURITY.md) for Developer ID signing).
 
+## Updates install themselves
+
+You only install the app by hand once. After that it checks for a new version every hour,
+downloads it in the background, and installs it when the app has been in the background for
+10 minutes (it restarts quietly behind your other windows and stays paired), or when you quit it.
+To get an update right away, choose **Messages for Web > Check for Updates…**.
+
+An update is installed only if it carries the project's signature (see [SECURITY.md](SECURITY.md)),
+so nobody else can push a version to your Mac.
+
 ### Build it yourself instead
 
 ```sh
@@ -38,7 +48,7 @@ this GitHub repo. The only thing kept on the Mac is your **To-Do list**, so back
 4. On your phone, go to Google Messages > profile picture > **Device pairing** and remove the old computer.
 
 Every change pushed to `main` is built automatically on GitHub and published as a new release,
-so a ready-to-install copy is always there.
+so a ready-to-install copy is always there, and installed copies pick it up on their own.
 
 ## Pairing
 
