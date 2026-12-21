@@ -74,6 +74,14 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         filterControl.selectedSegment = UnreadFilter.isOn ? 1 : 0
         filterControl.controlSize = .small
         filterControl.toolTip = "Show unread conversations only (Shift-Cmd-U)"
+        // Give both segments the same explicit width and center each label.
+        // Stretching the whole control to a fixed width instead hands the extra
+        // space to the segments unevenly, which pushes the labels off-center.
+        filterControl.segmentDistribution = .fillEqually
+        for segment in 0..<filterControl.segmentCount {
+            filterControl.setWidth(58, forSegment: segment)
+            filterControl.setAlignment(.center, forSegment: segment)
+        }
         let accessory = NSTitlebarAccessoryViewController()
         // Make the holder exactly as tall as the title bar and pin the switch to
         // its vertical center, so it lines up with the window title and the
@@ -86,7 +94,6 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         NSLayoutConstraint.activate([
             filterControl.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
             filterControl.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -10),
-            filterControl.widthAnchor.constraint(equalToConstant: 124),
         ])
         accessory.view = holder
         accessory.layoutAttribute = .trailing
