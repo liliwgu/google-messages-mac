@@ -42,7 +42,7 @@ enum UnreadFilter {
         if (item.querySelector('[data-e2e-is-unread="true"]') ||
             item.getAttribute('data-e2e-is-unread') === 'true' ||
             item.querySelector('[class*="unread"]') ||
-            /\bunread\b/i.test(item.getAttribute('aria-label') || '') ||
+            /\\bunread\\b/i.test(item.getAttribute('aria-label') || '') ||
             item.querySelector('[aria-label*="nread"]')) return true;
         // Last resort: Google draws an unread chat's name in bold.
         const name = item.querySelector('[data-e2e-conversation-name], .name, h3, h2');
@@ -107,7 +107,7 @@ enum UnreadFilter {
         const r = sc.getBoundingClientRect();
         const note = document.createElement('div');
         note.id = 'gm-unread-loading';
-        note.textContent = 'Finding older unread chats\u2026';
+        note.textContent = 'Finding older unread chats\\u2026';
         Object.assign(note.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
         document.body.appendChild(note);
         html.classList.add('gm-unread-loading');
