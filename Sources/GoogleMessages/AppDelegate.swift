@@ -66,6 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
     @objc func actualSize(_ sender: Any?) { windowController.setZoom(1.0) }
 
+    @objc func setNotificationPreview(_ sender: NSMenuItem) {
+        NotificationBridge.preview = NotificationBridge.Preview(rawValue: sender.tag) ?? .nameOnly
+    }
     @objc func lockNow(_ sender: Any?) { AppLock.shared.lock() }
     @objc func toggleAppLock(_ sender: Any?) { AppLock.shared.setEnabled(!AppLock.shared.isEnabled) }
     @objc func setLockMinutes(_ sender: NSMenuItem) { AppLock.shared.minutes = sender.tag }
@@ -90,6 +93,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     ]
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(setNotificationPreview(_:)) {
+            item.state = NotificationBridge.preview.rawValue == item.tag ? .on : .off
+        }
         if item.action == #selector(toggleAppLock(_:)) {
             item.state = AppLock.shared.isEnabled ? .on : .off
         }

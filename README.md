@@ -93,6 +93,12 @@ If you did open a chat and want it back in your unread list, press **Cmd-U**, or
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
 
+## Notifications
+
+Clicking a notification opens that chat. By default a notification shows who wrote but not the
+message itself, so it can't be read on your lock screen. To change that, use **Messages for Web >
+Notification Previews**: Show Name and Message, Show Name Only, or Show No Details.
+
 ## Touch ID lock
 
 The app opens locked and asks for Touch ID (or your Mac password). It locks again when your Mac sleeps
