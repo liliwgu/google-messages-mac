@@ -16,6 +16,18 @@ A small native macOS app that wraps [Google Messages for web](https://messages.g
 
 The app is ad-hoc signed for personal use (see [SECURITY.md](SECURITY.md) for Developer ID signing).
 
+### Tests
+
+`swift test` runs the unit tests (link rules, backup encryption, unread count). GitHub runs them,
+plus a full build, on every pull request.
+
+### Build it yourself instead
+
+```sh
+./scripts/build-app.sh
+cp -R "build/Messages for Web.app" /Applications/
+```
+
 ## Updates install themselves
 
 You only install the app by hand once. After that it checks for a new version every hour,
@@ -25,13 +37,6 @@ To get an update right away, choose **Messages for Web > Check for Updates…**.
 
 An update is installed only if it carries the project's signature (see [SECURITY.md](SECURITY.md)),
 so nobody else can push a version to your Mac.
-
-### Build it yourself instead
-
-```sh
-./scripts/build-app.sh
-cp -R "build/Messages for Web.app" /Applications/
-```
 
 ## Setting up a new Mac, or if your Mac dies
 
@@ -97,6 +102,18 @@ Turn it off under **View > Preview on Hover**.
 If you did open a chat and want it back in your unread list, press **Cmd-U**, or pick
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
+
+## Touch ID lock
+
+The app opens locked and asks for Touch ID (or your Mac password). It locks again when your Mac sleeps
+or locks its screen, and after 5 minutes unused. Under the **Messages for Web** menu:
+
+- **Lock Now** (Cmd-L) locks it straight away.
+- **Lock After** sets the time: 1, 5 or 15 minutes, 1 hour, or only when your Mac sleeps or locks.
+- **Require Touch ID** turns the lock off or on. Turning it off asks for Touch ID first.
+
+New-message notifications still arrive while it's locked. The windows are also kept out of screenshots
+and screen sharing where macOS allows it.
 
 ## Pin conversations
 

@@ -27,6 +27,7 @@ final class TodoListWindowController: NSWindowController, NSTableViewDataSource,
         window.title = "To-Do List"
         window.minSize = NSSize(width: 480, height: 240)
         window.isReleasedWhenClosed = false
+        window.sharingType = .none  // keep message text out of screenshots and screen sharing
         window.setFrameAutosaveName("TodoListWindow")
         if !window.setFrameUsingName("TodoListWindow") { window.center() }
         super.init(window: window)
