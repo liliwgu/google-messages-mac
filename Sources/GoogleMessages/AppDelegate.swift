@@ -61,6 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func exportTodos(_ sender: Any?) { TodoBackup.export(from: NSApp.keyWindow) }
     @objc func importTodos(_ sender: Any?) { TodoBackup.importBackup(into: NSApp.keyWindow) }
+    @objc func nextConversation(_ sender: Any?) { windowController.goToConversation(.next) }
+    @objc func previousConversation(_ sender: Any?) { windowController.goToConversation(.previous) }
+    @objc func goToConversationNumber(_ sender: NSMenuItem) { windowController.goToConversation(.index(sender.tag)) }
     @objc func setUpAutoBackup(_ sender: Any?) { TodoAutoBackup.setUp(from: NSApp.keyWindow) }
     @objc func backUpNow(_ sender: Any?) { TodoAutoBackup.backUpNow(reportTo: NSApp.keyWindow) }
     @objc func turnOffAutoBackup(_ sender: Any?) { TodoAutoBackup.turnOff(from: NSApp.keyWindow) }
@@ -103,7 +106,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         #selector(newConversation(_:)), #selector(markUnread(_:)), #selector(togglePin(_:)),
         #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
         #selector(importTodos(_:)), #selector(reloadPage(_:)), #selector(clearCacheAndReload(_:)),
-        #selector(setUpAutoBackup(_:)),
+        #selector(setUpAutoBackup(_:)), #selector(nextConversation(_:)), #selector(previousConversation(_:)),
+        #selector(goToConversationNumber(_:)),
     ]
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

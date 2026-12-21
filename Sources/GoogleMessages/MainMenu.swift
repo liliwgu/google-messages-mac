@@ -82,9 +82,20 @@ enum MainMenu {
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
 
+        let numbered: [NSMenuItem] = (1...9).map { n in
+            let i = item("Conversation \(n)", #selector(AppDelegate.goToConversationNumber(_:)), String(n), target: target)
+            i.tag = n - 1
+            return i
+        }
+        _ = submenu("Go", [
+            item("Next Conversation", #selector(AppDelegate.nextConversation(_:)), "]", target: target),
+            item("Previous Conversation", #selector(AppDelegate.previousConversation(_:)), "[", target: target),
+            .separator(),
+        ] + numbered)
+
         let windowMenu = submenu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Messages", #selector(AppDelegate.showMainWindow(_:)), "1", target: target),
+            item("Messages", #selector(AppDelegate.showMainWindow(_:)), "0", [.command, .option], target: target),
             item("To-Do List", #selector(AppDelegate.showTodoList(_:)), "t", [.command, .shift], target: target),
         ])
         NSApp.windowsMenu = windowMenu

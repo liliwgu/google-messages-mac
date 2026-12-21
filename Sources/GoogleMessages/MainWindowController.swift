@@ -140,6 +140,10 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func goToConversation(_ move: ChatNavigation.Move) {
+        ChatNavigation.go(move, in: webView) { _ in }
+    }
+
     /// A notification was clicked: bring the window forward and open its chat.
     /// First the click goes to the page's own notification, so Google opens
     /// the chat itself. If the page had no click handler, the chat whose name
