@@ -88,6 +88,14 @@ If you did open a chat and want it back in your unread list, press **Cmd-U**, or
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
 
+## Moving between conversations
+
+- **Cmd-]** next conversation, **Cmd-[** previous (the **Go** menu).
+- **Cmd-1** to **Cmd-9** open the first nine conversations in the list. Pinned ones come first, so
+  Cmd-1 is your first pin.
+- With **Show Unread Only** on, these move through unread conversations only.
+- **Window > Messages** (brings the window back) is now **Option-Cmd-0**.
+
 ## Pin conversations
 
 Right-click a conversation in the list and choose **Pin** or **Unpin**, like pressing and holding on

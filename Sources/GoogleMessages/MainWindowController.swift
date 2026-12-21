@@ -101,6 +101,10 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func goToConversation(_ move: ChatNavigation.Move) {
+        ChatNavigation.go(move, in: webView) { _ in }
+    }
+
     func newConversation() {
         bringToFront()
         webView.load(URLRequest(url: URL(string: "https://messages.google.com/web/conversations/new")!))
