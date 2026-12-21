@@ -88,6 +88,18 @@ If you did open a chat and want it back in your unread list, press **Cmd-U**, or
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
 
+## Touch ID lock
+
+The app opens locked and asks for Touch ID (or your Mac password). It locks again when your Mac sleeps
+or locks its screen, and after 5 minutes unused. Under the **Messages for Web** menu:
+
+- **Lock Now** (Cmd-L) locks it straight away.
+- **Lock After** sets the time: 1, 5 or 15 minutes, 1 hour, or only when your Mac sleeps or locks.
+- **Require Touch ID** turns the lock off or on. Turning it off asks for Touch ID first.
+
+New-message notifications still arrive while it's locked. The windows are also kept out of screenshots
+and screen sharing where macOS allows it.
+
 ## Pin conversations
 
 Right-click a conversation in the list and choose **Pin** or **Unpin**, like pressing and holding on
