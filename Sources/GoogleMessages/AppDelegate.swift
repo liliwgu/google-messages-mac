@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         windowController = MainWindowController()
         TodoAutoBackup.start()
         NSApp.mainMenu = MainMenu.build(target: self)
+        MenuBarItem.shared.install(target: self)
         windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
         NotificationCenter.default.addObserver(self, selector: #selector(lockChanged(_:)),
@@ -61,6 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func exportTodos(_ sender: Any?) { TodoBackup.export(from: NSApp.keyWindow) }
     @objc func importTodos(_ sender: Any?) { TodoBackup.importBackup(into: NSApp.keyWindow) }
+    @objc func toggleMenuBarIcon(_ sender: Any?) {
+        MenuBarItem.isOn.toggle()
+        MenuBarItem.shared.refresh()
+    }
+    @objc func quitFromMenuBar(_ sender: Any?) { NSApp.terminate(sender) }
     @objc func nextConversation(_ sender: Any?) { windowController.goToConversation(.next) }
     @objc func previousConversation(_ sender: Any?) { windowController.goToConversation(.previous) }
     @objc func goToConversationNumber(_ sender: NSMenuItem) { windowController.goToConversation(.index(sender.tag)) }
@@ -142,6 +148,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         if item.action == #selector(togglePeekOnHover(_:)) {
             item.state = PeekPreview.isOn ? .on : .off
+        }
+        if item.action == #selector(toggleMenuBarIcon(_:)), item.title == "Show in Menu Bar" {
+            item.state = MenuBarItem.isOn ? .on : .off
         }
         if item.action == #selector(toggleInlineMedia(_:)) {
             item.state = InlineMedia.isOn ? .on : .off

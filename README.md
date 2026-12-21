@@ -97,6 +97,12 @@ If you did open a chat and want it back in your unread list, press **Cmd-U**, or
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
 
+## Menu bar icon
+
+A speech-bubble icon in the menu bar shows how many conversations are unread, even after you close the
+window (the app keeps running so notifications arrive). Click it to open Messages, start a new
+conversation, see the To-Do list or quit. **View > Show in Menu Bar** turns it off.
+
 ## Moving between conversations
 
 - **Cmd-]** next conversation, **Cmd-[** previous (the **Go** menu).
