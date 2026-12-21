@@ -62,9 +62,19 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         filterControl.controlSize = .small
         filterControl.toolTip = "Show unread conversations only (Shift-Cmd-U)"
         let accessory = NSTitlebarAccessoryViewController()
-        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 140, height: 28))
-        filterControl.frame = NSRect(x: 0, y: 4, width: 128, height: 20)
+        // Make the holder exactly as tall as the title bar and pin the switch to
+        // its vertical center, so it lines up with the window title and the
+        // traffic-light buttons instead of hugging the top edge.
+        let titlebarHeight = window.frame.height - window.contentLayoutRect.height
+        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 140,
+                                          height: titlebarHeight > 0 ? titlebarHeight : 28))
+        filterControl.translatesAutoresizingMaskIntoConstraints = false
         holder.addSubview(filterControl)
+        NSLayoutConstraint.activate([
+            filterControl.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+            filterControl.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -10),
+            filterControl.widthAnchor.constraint(equalToConstant: 124),
+        ])
         accessory.view = holder
         accessory.layoutAttribute = .trailing
         window.addTitlebarAccessoryViewController(accessory)
