@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppLock.shared.start()
         windowController = MainWindowController()
+        TodoAutoBackup.start()
         NSApp.mainMenu = MainMenu.build(target: self)
         windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -60,6 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func exportTodos(_ sender: Any?) { TodoBackup.export(from: NSApp.keyWindow) }
     @objc func importTodos(_ sender: Any?) { TodoBackup.importBackup(into: NSApp.keyWindow) }
+    @objc func setUpAutoBackup(_ sender: Any?) { TodoAutoBackup.setUp(from: NSApp.keyWindow) }
+    @objc func backUpNow(_ sender: Any?) { TodoAutoBackup.backUpNow(reportTo: NSApp.keyWindow) }
+    @objc func turnOffAutoBackup(_ sender: Any?) { TodoAutoBackup.turnOff(from: NSApp.keyWindow) }
+    @objc func backupStatus(_ sender: Any?) {}
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func clearCacheAndReload(_ sender: Any?) { windowController.clearCacheAndReload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
@@ -98,9 +103,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         #selector(newConversation(_:)), #selector(markUnread(_:)), #selector(togglePin(_:)),
         #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
         #selector(importTodos(_:)), #selector(reloadPage(_:)), #selector(clearCacheAndReload(_:)),
+        #selector(setUpAutoBackup(_:)),
     ]
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(backupStatus(_:)) {
+            item.title = TodoAutoBackup.statusLine
+            return false
+        }
+        if item.action == #selector(backUpNow(_:)) || item.action == #selector(turnOffAutoBackup(_:)) {
+            return TodoAutoBackup.isOn && !AppLock.shared.isLocked
+        }
+        if item.action == #selector(setUpAutoBackup(_:)) {
+            item.title = TodoAutoBackup.isOn ? "Change Automatic Backup\u{2026}" : "Turn On Automatic Backup\u{2026}"
+        }
         if item.action == #selector(setNotificationPreview(_:)) {
             item.state = NotificationBridge.preview.rawValue == item.tag ? .on : .off
         }

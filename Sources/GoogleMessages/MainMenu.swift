@@ -49,6 +49,11 @@ enum MainMenu {
             item("Export To-Dos\u{2026}", #selector(AppDelegate.exportTodos(_:)), "", target: target),
             item("Import To-Dos\u{2026}", #selector(AppDelegate.importTodos(_:)), "", target: target),
             .separator(),
+            item("Automatic Backup: Off", #selector(AppDelegate.backupStatus(_:)), "", target: target),
+            item("Turn On Automatic Backup\u{2026}", #selector(AppDelegate.setUpAutoBackup(_:)), "", target: target),
+            item("Back Up To-Dos Now", #selector(AppDelegate.backUpNow(_:)), "", target: target),
+            item("Turn Off Automatic Backup", #selector(AppDelegate.turnOffAutoBackup(_:)), "", target: target),
+            .separator(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
 

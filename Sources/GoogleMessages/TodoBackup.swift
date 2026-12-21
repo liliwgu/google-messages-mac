@@ -150,7 +150,7 @@ enum TodoBackup {
         }
     }
 
-    private static func askPassword(title: String, info: String, confirm: Bool, in window: NSWindow?) -> String? {
+    static func askPassword(title: String, info: String, confirm: Bool, in window: NSWindow?) -> String? {
         var message = info
         while true {
             let alert = NSAlert()
@@ -181,7 +181,7 @@ enum TodoBackup {
         }
     }
 
-    private static func show(_ title: String, info: String, in window: NSWindow?) {
+    static func show(_ title: String, info: String, in window: NSWindow?) {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = info
