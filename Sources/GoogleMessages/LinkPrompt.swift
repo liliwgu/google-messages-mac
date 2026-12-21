@@ -18,7 +18,10 @@ enum LinkPrompt {
     static func open(_ url: URL, from window: NSWindow?) {
         let scheme = url.scheme?.lowercased() ?? ""
         // Email and phone links open Mail or FaceTime, which ask before doing anything.
-        guard scheme == "http" || scheme == "https" else { return NSWorkspace.shared.open(url) }
+        guard scheme == "http" || scheme == "https" else {
+            NSWorkspace.shared.open(url)
+            return
+        }
 
         let report = LinkSafety.check(url)
         if !report.isSuspicious, trustedSites.contains(report.site) {
