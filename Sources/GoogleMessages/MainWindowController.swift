@@ -14,6 +14,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     private let filterControl = NSSegmentedControl(labels: ["All", "Unread"], trackingMode: .selectOne,
                                                    target: nil, action: nil)
     private var titleObservation: NSKeyValueObservation?
+    private let lockView = LockView()
 
     init() {
         let config = WKWebViewConfiguration()
@@ -21,6 +22,8 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         // (inside the app's sandbox container), so pairing survives restarts.
         config.websiteDataStore = .default()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // Safari's warning for known scam and malware pages, for anything that loads in the window.
+        config.preferences.isFraudulentWebsiteWarningEnabled = true
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         config.userContentController.addUserScript(NotificationBridge.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
@@ -49,7 +52,17 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         window.title = "Messages"
         window.minSize = NSSize(width: 480, height: 400)
         window.isReleasedWhenClosed = false  // closing only hides it
-        window.contentView = webView
+        // Keep the window out of screenshots and screen sharing where macOS allows it.
+        window.sharingType = .none
+        // The page, with the lock screen on top of it while the app is locked.
+        let container = NSView(frame: window.contentLayoutRect)
+        webView.frame = container.bounds
+        webView.autoresizingMask = [.width, .height]
+        lockView.frame = container.bounds
+        lockView.autoresizingMask = [.width, .height]
+        container.addSubview(webView)
+        container.addSubview(lockView)
+        window.contentView = container
         window.setFrameAutosaveName("MainWindow")
         if !window.setFrameUsingName("MainWindow") { window.center() }
 
@@ -62,9 +75,19 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         filterControl.controlSize = .small
         filterControl.toolTip = "Show unread conversations only (Shift-Cmd-U)"
         let accessory = NSTitlebarAccessoryViewController()
-        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 140, height: 28))
-        filterControl.frame = NSRect(x: 0, y: 4, width: 128, height: 20)
+        // Make the holder exactly as tall as the title bar and pin the switch to
+        // its vertical center, so it lines up with the window title and the
+        // traffic-light buttons instead of hugging the top edge.
+        let titlebarHeight = window.frame.height - window.contentLayoutRect.height
+        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 140,
+                                          height: titlebarHeight > 0 ? titlebarHeight : 28))
+        filterControl.translatesAutoresizingMaskIntoConstraints = false
         holder.addSubview(filterControl)
+        NSLayoutConstraint.activate([
+            filterControl.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+            filterControl.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -10),
+            filterControl.widthAnchor.constraint(equalToConstant: 124),
+        ])
         accessory.view = holder
         accessory.layoutAttribute = .trailing
         window.addTitlebarAccessoryViewController(accessory)
@@ -72,7 +95,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         webView.navigationDelegate = self
         webView.uiDelegate = self
 
-        notifications.onActivate = { [weak self] in self?.bringToFront() }
+        notifications.onActivate = { [weak self] id, title in self?.openFromNotification(id: id, title: title) }
         notifications.requestAuthorization()
 
         titleObservation = webView.observe(\.title, options: [.new]) { _, change in
@@ -84,9 +107,25 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
 
         webView.onToggleTodo = { [weak self] in self?.toggleTodo(at: "context") }
 
+        lockView.onUnlock = { AppLock.shared.unlock() }
+        NotificationCenter.default.addObserver(forName: AppLock.didChange, object: nil, queue: .main) { [weak self] _ in
+            self?.showLockState()
+        }
+        showLockState()
+
         NotificationCenter.default.addObserver(forName: TodoStore.didChange, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             TodoMarks.refresh(self.webView)
+        }
+
+        // Closing the window (or hiding the app) counts as leaving the open chat,
+        // so it no longer stays in the Unread list when you come back.
+        for (name, object) in [(NSWindow.willCloseNotification, window as AnyObject),
+                               (NSApplication.didHideNotification, NSApp as AnyObject)] {
+            NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                UnreadFilter.releaseOpenChat(in: self.webView)
+            }
         }
 
         webView.load(URLRequest(url: Self.messagesURL))
@@ -99,6 +138,48 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func goToConversation(_ move: ChatNavigation.Move) {
+        ChatNavigation.go(move, in: webView) { _ in }
+    }
+
+    /// A notification was clicked: bring the window forward and open its chat.
+    /// First the click goes to the page's own notification, so Google opens
+    /// the chat itself. If the page had no click handler, the chat whose name
+    /// matches the notification's title is opened from the list instead.
+    func openFromNotification(id: String, title: String) {
+        bringToFront()
+        guard !id.isEmpty else { return }
+        webView.callAsyncJavaScript("return window.__gmNotifyClicked ? window.__gmNotifyClicked(id) : false;",
+                                    arguments: ["id": id], in: nil, in: .page) { [weak self] result in
+            let handled = ((try? result.get()) as? Bool) ?? false
+            guard !handled, !title.isEmpty, let self else { return }
+            self.webView.callAsyncJavaScript(Self.openChatByNameScript, arguments: ["name": title],
+                                             in: nil, in: UnreadFilter.world) { _ in }
+        }
+    }
+
+    /// Opens the conversation in the list whose name is exactly `name`.
+    private static let openChatByNameScript = """
+    const want = name.trim().toLowerCase();
+    for (const row of document.querySelectorAll('mws-conversation-list-item')) {
+      const el = row.querySelector('[data-e2e-conversation-name], .name, h3, h2');
+      if (el && el.textContent.trim().toLowerCase() === want) {
+        (row.querySelector('a[href*="/web/conversations/"]') || row).click();
+        return true;
+      }
+    }
+    return false;
+    """
+
+    /// Covers the page with the lock screen, or uncovers it. The page is also
+    /// hidden while locked, so VoiceOver and the like can't read it either.
+    private func showLockState() {
+        let locked = AppLock.shared.isLocked
+        lockView.isHidden = !locked
+        webView.isHidden = locked
+        window?.makeFirstResponder(locked ? lockView : webView)
     }
 
     func newConversation() {
@@ -215,8 +296,9 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         case .allow:
             decisionHandler(.allow)
         case .openExternally:
-            // Only hand off links the user clicked, never page-initiated redirects.
-            if action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
+            // Only hand off links the user clicked, never page-initiated redirects,
+            // and check them for scam signs first.
+            if action.navigationType == .linkActivated { LinkPrompt.open(url, from: window) }
             decisionHandler(.cancel)
         case .block:
             decisionHandler(.cancel)
@@ -234,7 +316,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url, let scheme = url.scheme?.lowercased(),
            NavigationPolicy.isExternalScheme(scheme) {
-            NSWorkspace.shared.open(url)
+            LinkPrompt.open(url, from: window)
         }
         return nil
     }

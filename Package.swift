@@ -18,6 +18,12 @@ let package = Package(
                 // Sparkle.framework is copied into the app's Contents/Frameworks.
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
             ]
-        )
+        ),
+        // Unit tests for the parts that don't need a live page: link rules, backup encryption, parsing.
+        .testTarget(
+            name: "GoogleMessagesTests",
+            dependencies: ["GoogleMessages"],
+            path: "Tests/GoogleMessagesTests"
+        ),
     ]
 )
