@@ -56,6 +56,14 @@ jobs:
           codesign -d --entitlements - --xml "build/Messages for Web.app" | plutil -p -
           codesign -dv "build/Messages for Web.app" 2>&1 | grep -q "runtime" || { echo "hardened runtime missing"; exit 1; }
           codesign -d -r- "build/Messages for Web.app" 2>&1 | grep designated
+          # GitHub's Macs don't enforce library validation, so "Check the app starts" can't catch this:
+          # an app signed with a certificate that has no Apple Team ID must carry the entitlement that
+          # lets it load Sparkle, or it won't open on a real Mac.
+          INFO="$(codesign -dv "build/Messages for Web.app" 2>&1)"
+          if ! grep -q "Signature=adhoc" <<<"$INFO" && grep -q "TeamIdentifier=not set" <<<"$INFO"; then
+            codesign -d --entitlements - --xml "build/Messages for Web.app" | grep -q "disable-library-validation" \
+              || { echo "Self-signed build is missing disable-library-validation; it would crash at launch"; exit 1; }
+          fi
       - name: Zip app
         run: cd build && ditto -c -k --keepParent "Messages for Web.app" "Messages-for-Web.zip"
       # Releases (below) are the lasting copy, so a full artifact quota must not block them.
