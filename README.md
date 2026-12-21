@@ -16,6 +16,11 @@ A small native macOS app that wraps [Google Messages for web](https://messages.g
 
 The app is ad-hoc signed for personal use (see [SECURITY.md](SECURITY.md) for Developer ID signing).
 
+### Tests
+
+`swift test` runs the unit tests (link rules, backup encryption, unread count). GitHub runs them,
+plus a full build, on every pull request.
+
 ### Build it yourself instead
 
 ```sh
