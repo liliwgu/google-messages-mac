@@ -14,6 +14,7 @@ What the app does to keep your messages safe:
 | Camera and mic denied | Any page request for camera or microphone is refused. |
 | No downloads | Pages can't save files to disk. |
 | Notification bridge is locked | Only the main `messages.google.com` page can trigger a notification, and text length is capped. |
+| Message text kept off notifications | By default a notification shows only who wrote ("New message"), not what they wrote, so it can't be read on the lock screen or over your shoulder. **Messages for Web > Notification Previews** can show the message too, or hide the name as well. |
 | Unread filter is isolated | The unread filter's script runs in a separate script world that the web page can't see or call. It only hides list items; it reads no message text and sends nothing anywhere. |
 | Hover preview is read-only | The hover preview runs in the same hidden script world. It reads only the conversation-list row under the pointer (the text Google already shows there), writes it into the popover as plain text (never as HTML, so a message can't inject code), never clicks anything, and sends nothing anywhere. It can be turned off under View > Preview on Hover. |
 | Mark as unread and Pin do one thing | Cmd-U and Cmd-P run a script only when you press them, in the hidden script world. It opens Google's own conversation menu and clicks "Mark as unread", or "Pin"/"Unpin". It reads no message text and sends nothing anywhere. |

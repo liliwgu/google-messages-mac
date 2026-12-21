@@ -27,6 +27,7 @@ enum MainMenu {
             item("Check for Updates\u{2026}", #selector(AppDelegate.checkForUpdates(_:)), "", target: target),
             .separator(),
             item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin(_:)), "", target: target),
+            notificationPreviewItem(target: target),
             .separator(),
             item("Lock Now", #selector(AppDelegate.lockNow(_:)), "l", target: target),
             item("Require Touch ID", #selector(AppDelegate.toggleAppLock(_:)), "", target: target),
@@ -84,6 +85,21 @@ enum MainMenu {
         NSApp.windowsMenu = windowMenu
 
         return main
+    }
+
+    /// "Notification Previews" submenu: how much of a new message notifications show.
+    private static func notificationPreviewItem(target: AppDelegate) -> NSMenuItem {
+        let menu = NSMenu(title: "Notification Previews")
+        for preview in NotificationBridge.Preview.allCases {
+            let i = NSMenuItem(title: preview.title, action: #selector(AppDelegate.setNotificationPreview(_:)),
+                               keyEquivalent: "")
+            i.tag = preview.rawValue
+            i.target = target
+            menu.addItem(i)
+        }
+        let holder = NSMenuItem(title: "Notification Previews", action: nil, keyEquivalent: "")
+        holder.submenu = menu
+        return holder
     }
 
     /// "Lock After" submenu: how long the app may sit unused before it locks.
