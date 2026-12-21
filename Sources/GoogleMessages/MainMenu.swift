@@ -26,6 +26,7 @@ enum MainMenu {
             item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
             .separator(),
             item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin(_:)), "", target: target),
+            item("Ask Before Opening Every Link Again", #selector(AppDelegate.forgetTrustedLinkSites(_:)), "", target: target),
             notificationPreviewItem(target: target),
             .separator(),
             item("Lock Now", #selector(AppDelegate.lockNow(_:)), "l", target: target),

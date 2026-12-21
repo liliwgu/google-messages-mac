@@ -93,6 +93,14 @@ If you did open a chat and want it back in your unread list, press **Cmd-U**, or
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
 
+## Scam link check
+
+Clicking a link in a message shows the real website before it opens in your browser. If the link
+has common scam signs (a fake USPS, bank or toll site, look-alike letters, a shortened link and
+so on), you get a red warning that says why, and **Don't Open** is the default. Nothing is sent
+anywhere to check a link. For websites you trust you can tick **Always open … links without asking**;
+**Messages for Web > Ask Before Opening Every Link Again** undoes that.
+
 ## Notifications
 
 Clicking a notification opens that chat. By default a notification shows who wrote but not the

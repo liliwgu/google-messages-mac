@@ -66,6 +66,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
     @objc func actualSize(_ sender: Any?) { windowController.setZoom(1.0) }
 
+    @objc func forgetTrustedLinkSites(_ sender: Any?) {
+        let count = LinkPrompt.trustedSites.count
+        LinkPrompt.trustedSites = []
+        let alert = NSAlert()
+        alert.messageText = count == 0 ? "No websites were trusted" : "Links will ask before opening again"
+        alert.informativeText = count == 0 ? "" : "Forgot \(count) website\(count == 1 ? "" : "s") you chose to always open."
+        alert.runModal()
+    }
     @objc func setNotificationPreview(_ sender: NSMenuItem) {
         NotificationBridge.preview = NotificationBridge.Preview(rawValue: sender.tag) ?? .nameOnly
     }
