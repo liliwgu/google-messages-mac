@@ -29,7 +29,7 @@
     <key>SUFeedURL</key>
     <string>https://github.com/liliwgu/google-messages-mac/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
-    <string>XjZQoPpaXFw6gBcrAVErCcvINMjXpnm4OROv0chp/YU=</string>
+    <string>VS6stGGoR9XEslqdQaRx4ItzsaKfiLwwkZiKw/Orh7c=</string>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUAutomaticallyUpdate</key>
