@@ -32,7 +32,8 @@ final class NavigationPolicyTests: XCTestCase {
         XCTAssertEqual(decide("https://example.com/", main: false), .block)
         XCTAssertEqual(decide("https://notgoogle.com/", main: false), .block)
         XCTAssertEqual(decide("https://google.com.evil.example/", main: false), .block)
-        XCTAssertEqual(decide("http://www.gstatic.com/x", main: false), .block)
+        // Never loaded without HTTPS (a click on it is handed to the browser instead).
+        XCTAssertNotEqual(decide("http://www.gstatic.com/x", main: false), .allow)
         XCTAssertEqual(decide("blob:https://messages.google.com/abc", main: false), .allow)
     }
 }

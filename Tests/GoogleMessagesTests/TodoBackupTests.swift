@@ -14,7 +14,15 @@ final class TodoBackupTests: XCTestCase {
     func testRoundTripWithTheRightPassword() throws {
         let items = sample()
         let data = try TodoBackup.encrypt(items, password: "correct horse battery")
-        XCTAssertEqual(try TodoBackup.decrypt(data, password: "correct horse battery"), items)
+        let back = try TodoBackup.decrypt(data, password: "correct horse battery")
+        // Dates are saved to the second, so compare everything else exactly.
+        XCTAssertEqual(back.map(\.id), items.map(\.id))
+        XCTAssertEqual(back.map(\.text), items.map(\.text))
+        XCTAssertEqual(back.map(\.messageID), items.map(\.messageID))
+        XCTAssertEqual(back.map(\.sender), items.map(\.sender))
+        for (a, b) in zip(back, items) {
+            XCTAssertEqual(a.createdAt.timeIntervalSince1970, b.createdAt.timeIntervalSince1970, accuracy: 1)
+        }
     }
 
     func testBackupDoesNotContainPlainText() throws {
