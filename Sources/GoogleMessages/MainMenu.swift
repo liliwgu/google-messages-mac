@@ -38,6 +38,7 @@ enum MainMenu {
             item("New Conversation", #selector(AppDelegate.newConversation(_:)), "n", target: target),
             item("Mark as Unread", #selector(AppDelegate.markUnread(_:)), "u", target: target),
             item("Pin or Unpin Conversation", #selector(AppDelegate.togglePin(_:)), "p", target: target),
+            item("Add Message Under Pointer to To-Do List", #selector(AppDelegate.toggleTodo(_:)), "t", target: target),
             .separator(),
             item("Export To-Dos\u{2026}", #selector(AppDelegate.exportTodos(_:)), "", target: target),
             item("Import To-Dos\u{2026}", #selector(AppDelegate.importTodos(_:)), "", target: target),

@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func toggleInlineMedia(_ sender: Any?) { windowController.setInlineMedia(!InlineMedia.isOn) }
     @objc func markUnread(_ sender: Any?) { windowController.markCurrentConversationUnread() }
     @objc func togglePin(_ sender: Any?) { windowController.togglePinCurrentConversation() }
+    @objc func toggleTodo(_ sender: Any?) { windowController.toggleTodo(at: "hover") }
     @objc func showTodoList(_ sender: Any?) {
         todoListController.showWindow(nil)
         todoListController.window?.makeKeyAndOrderFront(nil)
