@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func newConversation(_ sender: Any?) { windowController.newConversation() }
     @objc func toggleUnreadOnly(_ sender: Any?) { windowController.setUnreadOnly(!UnreadFilter.isOn) }
     @objc func togglePeekOnHover(_ sender: Any?) { windowController.setPeekOnHover(!PeekPreview.isOn) }
+    @objc func toggleInlineMedia(_ sender: Any?) { windowController.setInlineMedia(!InlineMedia.isOn) }
     @objc func markUnread(_ sender: Any?) { windowController.markCurrentConversationUnread() }
     @objc func togglePin(_ sender: Any?) { windowController.togglePinCurrentConversation() }
     @objc func showTodoList(_ sender: Any?) {
@@ -67,6 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         if item.action == #selector(togglePeekOnHover(_:)) {
             item.state = PeekPreview.isOn ? .on : .off
+        }
+        if item.action == #selector(toggleInlineMedia(_:)) {
+            item.state = InlineMedia.isOn ? .on : .off
         }
         if item.action == #selector(toggleOpenAtLogin(_:)) {
             item.state = SMAppService.mainApp.status == .enabled ? .on : .off

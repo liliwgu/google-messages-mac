@@ -25,6 +25,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.userContentController.addUserScript(NotificationBridge.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
         config.userContentController.addUserScript(PeekPreview.userScript)
+        config.userContentController.addUserScript(InlineMedia.userScript)
         config.userContentController.addUserScript(TodoMarks.userScript)
         config.userContentController.addUserScript(ConversationRightClick.userScript)
         config.userContentController.addUserScript(KeepUnread.userScript)
@@ -114,6 +115,11 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         PeekPreview.apply(to: webView)
     }
 
+    func setInlineMedia(_ on: Bool) {
+        InlineMedia.isOn = on
+        InlineMedia.apply(to: webView)
+    }
+
     func markCurrentConversationUnread() {
         ConversationMenu.run(.markUnread, in: webView) { [weak self] outcome in
             ConversationMenu.explainFailure(outcome, for: .markUnread, in: self?.window)
@@ -148,6 +154,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         UnreadFilter.apply(to: webView)
         PeekPreview.apply(to: webView)
+        InlineMedia.apply(to: webView)
     }
 
     func setZoom(_ zoom: CGFloat) {

@@ -58,6 +58,7 @@ enum MainMenu {
         _ = submenu("View", [
             item("Show Unread Only", #selector(AppDelegate.toggleUnreadOnly(_:)), "u", [.command, .shift], target: target),
             item("Preview on Hover", #selector(AppDelegate.togglePeekOnHover(_:)), "", target: target),
+            item("Show Media Inline", #selector(AppDelegate.toggleInlineMedia(_:)), "", target: target),
             .separator(),
             item("Reload", #selector(AppDelegate.reloadPage(_:)), "r", target: target),
             item("Clear Cache and Reload", #selector(AppDelegate.clearCacheAndReload(_:)), "r", [.command, .shift], target: target),
