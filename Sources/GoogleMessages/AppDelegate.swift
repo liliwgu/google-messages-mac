@@ -8,17 +8,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppLock.shared.start()
         windowController = MainWindowController()
+        TodoAutoBackup.start()
         NSApp.mainMenu = MainMenu.build(target: self)
         MenuBarItem.shared.install(target: self)
         windowController.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
+        NotificationCenter.default.addObserver(self, selector: #selector(lockChanged(_:)),
+                                               name: AppLock.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(appActivated(_:)),
+                                               name: NSApplication.didBecomeActiveNotification, object: nil)
         if let problem = TodoStore.shared.loadError {
             let alert = NSAlert()
             alert.messageText = "Couldn't read your to-do list"
             alert.informativeText = "A copy of the file was kept next to it, so nothing is lost.\n\n\(problem)"
             alert.runModal()
         }
+    }
+
+    // While locked, the To-Do list (which holds message text) is put away too.
+    @objc private func lockChanged(_ note: Notification) {
+        if AppLock.shared.isLocked { todoListController.window?.orderOut(nil) }
+    }
+
+    // Coming back to a locked app asks for Touch ID right away.
+    @objc private func appActivated(_ note: Notification) {
+        DispatchQueue.main.async { AppLock.shared.unlockOnReturn() }
     }
 
     // Closing the window keeps the app running so notifications keep arriving.
@@ -51,11 +67,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         MenuBarItem.shared.refresh()
     }
     @objc func quitFromMenuBar(_ sender: Any?) { NSApp.terminate(sender) }
+    @objc func nextConversation(_ sender: Any?) { windowController.goToConversation(.next) }
+    @objc func previousConversation(_ sender: Any?) { windowController.goToConversation(.previous) }
+    @objc func goToConversationNumber(_ sender: NSMenuItem) { windowController.goToConversation(.index(sender.tag)) }
+    @objc func setUpAutoBackup(_ sender: Any?) { TodoAutoBackup.setUp(from: NSApp.keyWindow) }
+    @objc func backUpNow(_ sender: Any?) { TodoAutoBackup.backUpNow(reportTo: NSApp.keyWindow) }
+    @objc func turnOffAutoBackup(_ sender: Any?) { TodoAutoBackup.turnOff(from: NSApp.keyWindow) }
+    @objc func backupStatus(_ sender: Any?) {}
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func clearCacheAndReload(_ sender: Any?) { windowController.clearCacheAndReload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
     @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
     @objc func actualSize(_ sender: Any?) { windowController.setZoom(1.0) }
+
+    @objc func forgetTrustedLinkSites(_ sender: Any?) {
+        let count = LinkPrompt.trustedSites.count
+        LinkPrompt.trustedSites = []
+        let alert = NSAlert()
+        alert.messageText = count == 0 ? "No websites were trusted" : "Links will ask before opening again"
+        alert.informativeText = count == 0 ? "" : "Forgot \(count) website\(count == 1 ? "" : "s") you chose to always open."
+        alert.runModal()
+    }
+    @objc func setNotificationPreview(_ sender: NSMenuItem) {
+        NotificationBridge.preview = NotificationBridge.Preview(rawValue: sender.tag) ?? .nameOnly
+    }
+    @objc func lockNow(_ sender: Any?) { AppLock.shared.lock() }
+    @objc func toggleAppLock(_ sender: Any?) { AppLock.shared.setEnabled(!AppLock.shared.isEnabled) }
+    @objc func setLockMinutes(_ sender: NSMenuItem) { AppLock.shared.minutes = sender.tag }
 
     @objc func toggleOpenAtLogin(_ sender: Any?) {
         let service = SMAppService.mainApp
@@ -69,7 +107,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
+    /// Actions that show or change messages, or the to-do list. Off while locked.
+    private static let lockedActions: Set<Selector> = [
+        #selector(newConversation(_:)), #selector(markUnread(_:)), #selector(togglePin(_:)),
+        #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
+        #selector(importTodos(_:)), #selector(reloadPage(_:)), #selector(clearCacheAndReload(_:)),
+        #selector(setUpAutoBackup(_:)), #selector(nextConversation(_:)), #selector(previousConversation(_:)),
+        #selector(goToConversationNumber(_:)),
+    ]
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(backupStatus(_:)) {
+            item.title = TodoAutoBackup.statusLine
+            return false
+        }
+        if item.action == #selector(backUpNow(_:)) || item.action == #selector(turnOffAutoBackup(_:)) {
+            return TodoAutoBackup.isOn && !AppLock.shared.isLocked
+        }
+        if item.action == #selector(setUpAutoBackup(_:)) {
+            item.title = TodoAutoBackup.isOn ? "Change Automatic Backup\u{2026}" : "Turn On Automatic Backup\u{2026}"
+        }
+        if item.action == #selector(setNotificationPreview(_:)) {
+            item.state = NotificationBridge.preview.rawValue == item.tag ? .on : .off
+        }
+        if item.action == #selector(toggleAppLock(_:)) {
+            item.state = AppLock.shared.isEnabled ? .on : .off
+        }
+        if item.action == #selector(setLockMinutes(_:)) {
+            item.state = AppLock.shared.minutes == item.tag ? .on : .off
+            return AppLock.shared.isEnabled
+        }
+        if item.action == #selector(lockNow(_:)) {
+            return AppLock.shared.isEnabled && !AppLock.shared.isLocked
+        }
+        if let action = item.action, Self.lockedActions.contains(action), AppLock.shared.isLocked {
+            return false
+        }
         if item.action == #selector(toggleUnreadOnly(_:)) {
             item.state = UnreadFilter.isOn ? .on : .off
         }

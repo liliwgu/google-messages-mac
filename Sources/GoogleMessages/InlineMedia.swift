@@ -49,36 +49,38 @@ enum InlineMedia {
       let enabled = true;
 
       // --- Catch the file Google hands to the browser to save --------------
-      // Remember every Blob the page turns into a blob: URL, so a caught
-      // download can be played even if the page revokes its own URL.
+      // While one of our own presses is in flight, remember the Blobs the page
+      // turns into blob: URLs, so the caught file can be played even if the
+      // page revokes its own URL. Nothing is kept outside that window, so
+      // files the page makes for other reasons are never held in memory.
+      let waiting = null;  // { resolve, timer } while our own press is in flight
       const blobs = new Map();
       const origCreate = URL.createObjectURL;
       URL.createObjectURL = function (obj) {
         const url = origCreate.apply(this, arguments);
-        if (obj instanceof Blob) {
-          blobs.set(url, obj);
-          if (blobs.size > 300) blobs.delete(blobs.keys().next().value);
-        }
+        if (waiting && obj instanceof Blob) blobs.set(url, obj);
         return url;
       };
 
-      let waiting = null;  // { resolve, timer } while our own press is in flight
       const isGoogle = (h) => h === 'google.com' || /\\.(google|gstatic|googleusercontent|googleapis)\\.com$/.test(h);
       const catchDownload = (a) => {
         if (!waiting || !(a instanceof HTMLAnchorElement) || !a.hasAttribute('download')) return false;
-        let src = null;
+        let found = null;
         try {
           const u = new URL(a.href, location.href);
           if (u.protocol === 'blob:') {
             const blob = blobs.get(a.href);
-            src = blob ? origCreate.call(URL, blob) : a.href;
+            // Our own URL for the file, so it lives exactly as long as our player needs it.
+            found = blob ? { src: origCreate.call(URL, blob), size: blob.size, own: true }
+                         : { src: a.href, size: 0, own: false };
           } else if (u.protocol === 'https:' && isGoogle(u.hostname)) {
-            src = u.href;
+            found = { src: u.href, size: 0, own: false };
           }
         } catch (_) {}
-        if (!src) return false;
+        if (!found) return false;
         const w = waiting; waiting = null; clearTimeout(w.timer);
-        w.resolve(src);
+        blobs.clear();
+        w.resolve(found);
         return true;
       };
       const origClick = HTMLAnchorElement.prototype.click;
@@ -100,7 +102,7 @@ enum InlineMedia {
       let queue = Promise.resolve();
       const fetchVia = (button) => {
         const job = queue.then(() => new Promise((resolve) => {
-          waiting = { resolve, timer: setTimeout(() => { waiting = null; resolve(null); }, 30000) };
+          waiting = { resolve, timer: setTimeout(() => { waiting = null; blobs.clear(); resolve(null); }, 30000) };
           button.click();
         }));
         queue = job.then(() => {}, () => {});
@@ -157,7 +159,27 @@ enum InlineMedia {
         return m[2].toUpperCase() === 'GB' ? n * 1024 : m[2].toUpperCase() === 'KB' ? n / 1024 : n;
       };
 
-      const cache = new Map();  // chip key -> src, so a redrawn chip doesn't refetch
+      // Recently played files, so a redrawn chip doesn't fetch again. Kept to a
+      // few files and a size limit; older ones are let go so memory stays low.
+      const cache = new Map();  // chip key -> { src, size, own }
+      const CACHE_FILES = 24, CACHE_BYTES = 200 * 1024 * 1024;
+      const remember = (key, file) => {
+        cache.delete(key);
+        cache.set(key, file);
+        let total = 0;
+        for (const f of cache.values()) total += f.size;
+        while (cache.size > CACHE_FILES || (total > CACHE_BYTES && cache.size > 1)) {
+          const [oldKey, old] = cache.entries().next().value;
+          cache.delete(oldKey);
+          total -= old.size;
+          if (old.own) setTimeout(() => URL.revokeObjectURL(old.src), 60000);  // let a playing copy finish loading
+        }
+      };
+      const recall = (key) => {
+        const file = cache.get(key);
+        if (file) { cache.delete(key); cache.set(key, file); }  // most recently used goes last
+        return file;
+      };
 
       const render = (box, kind, src) => {
         box.replaceChildren();
@@ -187,10 +209,10 @@ enum InlineMedia {
         note.className = 'gm-note';
         note.textContent = 'Loading…';
         box.replaceChildren(note);
-        const src = await fetchVia(button);
-        if (!src) { offerLoad(box, key, kind, button, 'Couldn\\'t load. Try again'); return; }
-        cache.set(key, src);
-        if (box.isConnected) render(box, kind, src);
+        const file = await fetchVia(button);
+        if (!file) { offerLoad(box, key, kind, button, 'Couldn\\'t load. Try again'); return; }
+        remember(key, file);
+        if (box.isConnected) render(box, kind, file.src);
       };
 
       const offerLoad = (box, key, kind, button, label) => {
@@ -226,10 +248,28 @@ enum InlineMedia {
           box.className = 'gm-inline-media';
           box.addEventListener('click', (ev) => ev.stopPropagation());
           chip.insertAdjacentElement('afterend', box);
-          if (cache.has(key)) render(box, kind, cache.get(key));
+          const cached = recall(key);
+          if (cached) render(box, kind, cached.src);
           else if (sizeMB(chip) > LIMIT_MB) offerLoad(box, key, kind, button, 'Load ' + kind);
-          else load(box, key, kind, button);
+          else whenNearScreen(box, () => load(box, key, kind, button));
         }
+      };
+
+      // Only fetch a file when it's on screen or about to be, so opening a
+      // long chat doesn't download every photo and video in it.
+      const waitingBoxes = new WeakMap();
+      const nearScreen = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          nearScreen.unobserve(e.target);
+          const start = waitingBoxes.get(e.target);
+          waitingBoxes.delete(e.target);
+          if (start && e.target.isConnected) start();
+        }
+      }, { rootMargin: '600px 0px' });
+      const whenNearScreen = (box, start) => {
+        waitingBoxes.set(box, start);
+        nearScreen.observe(box);
       };
 
       let pending = false;

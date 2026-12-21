@@ -8,6 +8,12 @@ let package = Package(
         .executableTarget(
             name: "GoogleMessages",
             path: "Sources/GoogleMessages"
-        )
+        ),
+        // Unit tests for the parts that don't need a live page: link rules, backup encryption, parsing.
+        .testTarget(
+            name: "GoogleMessagesTests",
+            dependencies: ["GoogleMessages"],
+            path: "Tests/GoogleMessagesTests"
+        ),
     ]
 )
