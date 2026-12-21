@@ -1,0 +1,21 @@
+name: Checks
+
+# Runs the unit tests and a full build on every pull request (and on main), so a change is
+# checked before it's merged and released. Publishing releases stays in build.yml.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: swift test
+      - name: Build and sign the app
+        run: ./scripts/build-app.sh

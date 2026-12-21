@@ -12,5 +12,9 @@
          (photo attachments, and exporting or importing the to-do backup). -->
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
+    <!-- Remember the one folder you picked for automatic to-do backups, so the app can keep
+         writing there. It can't reach any other folder. -->
+    <key>com.apple.security.files.bookmarks.app-scope</key>
+    <true/>
 </dict>
 </plist>

@@ -16,6 +16,11 @@ A small native macOS app that wraps [Google Messages for web](https://messages.g
 
 The app is ad-hoc signed for personal use (see [SECURITY.md](SECURITY.md) for Developer ID signing).
 
+### Tests
+
+`swift test` runs the unit tests (link rules, backup encryption, unread count). GitHub runs them,
+plus a full build, on every pull request.
+
 ### Build it yourself instead
 
 ```sh
@@ -28,6 +33,10 @@ cp -R "build/Messages for Web.app" /Applications/
 Your messages and pinned conversations live on your phone, and the app's code and builds live in
 this GitHub repo. The only thing kept on the Mac is your **To-Do list**, so back that up:
 
+- **File > Turn On Automatic Backup** (recommended): pick a folder, ideally in iCloud Drive, and a password.
+  The app then saves a password-protected copy there whenever the list changes, plus one dated copy a
+  week (the last four are kept). Save the password in your password manager: it's also kept in this
+  Mac's Keychain, but you won't have that if the Mac dies.
 - **File > Export To-Dos** saves a password-protected copy. Keep it somewhere you'll still have if the
   Mac dies (iCloud Drive, a USB stick, your password manager's file storage), and export again now and then.
 - Migration Assistant and Time Machine also carry the list across, since it lives in the app's folder in your Library.
@@ -95,6 +104,32 @@ while it's on screen. Marking unread doesn't take back a read receipt the other 
   Cmd-1 is your first pin.
 - With **Show Unread Only** on, these move through unread conversations only.
 - **Window > Messages** (brings the window back) is now **Option-Cmd-0**.
+
+## Scam link check
+
+Clicking a link in a message shows the real website before it opens in your browser. If the link
+has common scam signs (a fake USPS, bank or toll site, look-alike letters, a shortened link and
+so on), you get a red warning that says why, and **Don't Open** is the default. Nothing is sent
+anywhere to check a link. For websites you trust you can tick **Always open … links without asking**;
+**Messages for Web > Ask Before Opening Every Link Again** undoes that.
+
+## Notifications
+
+Clicking a notification opens that chat. By default a notification shows who wrote but not the
+message itself, so it can't be read on your lock screen. To change that, use **Messages for Web >
+Notification Previews**: Show Name and Message, Show Name Only, or Show No Details.
+
+## Touch ID lock
+
+The app opens locked and asks for Touch ID (or your Mac password). It locks again when your Mac sleeps
+or locks its screen, and after 5 minutes unused. Under the **Messages for Web** menu:
+
+- **Lock Now** (Cmd-L) locks it straight away.
+- **Lock After** sets the time: 1, 5 or 15 minutes, 1 hour, or only when your Mac sleeps or locks.
+- **Require Touch ID** turns the lock off or on. Turning it off asks for Touch ID first.
+
+New-message notifications still arrive while it's locked. The windows are also kept out of screenshots
+and screen sharing where macOS allows it.
 
 ## Pin conversations
 
