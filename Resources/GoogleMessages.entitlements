@@ -12,6 +12,10 @@
          (photo attachments, and exporting or importing the to-do backup). -->
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
+    <!-- Remember the one folder you picked for automatic to-do backups, so the app can keep
+         writing there. It can't reach any other folder. -->
+    <key>com.apple.security.files.bookmarks.app-scope</key>
+    <true/>
     <!-- Lets the sandboxed app hand a verified update to Sparkle's installer, which replaces the app
          in Applications (a sandboxed app can't do that itself). Only Sparkle's two services are reachable. -->
     <key>com.apple.security.temporary-exception.mach-lookup.global-name</key>

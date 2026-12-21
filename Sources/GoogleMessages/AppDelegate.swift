@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppLock.shared.start()
         windowController = MainWindowController()
+        TodoAutoBackup.start()
         NSApp.mainMenu = MainMenu.build(target: self)
         updater.start()
         // After a quiet restart for an update, reopen in the background instead of jumping in front of you.
@@ -69,12 +70,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func exportTodos(_ sender: Any?) { TodoBackup.export(from: NSApp.keyWindow) }
     @objc func importTodos(_ sender: Any?) { TodoBackup.importBackup(into: NSApp.keyWindow) }
+    @objc func setUpAutoBackup(_ sender: Any?) { TodoAutoBackup.setUp(from: NSApp.keyWindow) }
+    @objc func backUpNow(_ sender: Any?) { TodoAutoBackup.backUpNow(reportTo: NSApp.keyWindow) }
+    @objc func turnOffAutoBackup(_ sender: Any?) { TodoAutoBackup.turnOff(from: NSApp.keyWindow) }
+    @objc func backupStatus(_ sender: Any?) {}
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func clearCacheAndReload(_ sender: Any?) { windowController.clearCacheAndReload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
     @objc func zoomOut(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom - 0.1) }
     @objc func actualSize(_ sender: Any?) { windowController.setZoom(1.0) }
 
+    @objc func forgetTrustedLinkSites(_ sender: Any?) {
+        let count = LinkPrompt.trustedSites.count
+        LinkPrompt.trustedSites = []
+        let alert = NSAlert()
+        alert.messageText = count == 0 ? "No websites were trusted" : "Links will ask before opening again"
+        alert.informativeText = count == 0 ? "" : "Forgot \(count) website\(count == 1 ? "" : "s") you chose to always open."
+        alert.runModal()
+    }
     @objc func setNotificationPreview(_ sender: NSMenuItem) {
         NotificationBridge.preview = NotificationBridge.Preview(rawValue: sender.tag) ?? .nameOnly
     }
@@ -99,11 +112,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         #selector(newConversation(_:)), #selector(markUnread(_:)), #selector(togglePin(_:)),
         #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
         #selector(importTodos(_:)), #selector(reloadPage(_:)), #selector(clearCacheAndReload(_:)),
+        #selector(setUpAutoBackup(_:)),
     ]
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(checkForUpdates(_:)) {
             return updater.canCheckForUpdates
+        }
+        if item.action == #selector(backupStatus(_:)) {
+            item.title = TodoAutoBackup.statusLine
+            return false
+        }
+        if item.action == #selector(backUpNow(_:)) || item.action == #selector(turnOffAutoBackup(_:)) {
+            return TodoAutoBackup.isOn && !AppLock.shared.isLocked
+        }
+        if item.action == #selector(setUpAutoBackup(_:)) {
+            item.title = TodoAutoBackup.isOn ? "Change Automatic Backup\u{2026}" : "Turn On Automatic Backup\u{2026}"
         }
         if item.action == #selector(setNotificationPreview(_:)) {
             item.state = NotificationBridge.preview.rawValue == item.tag ? .on : .off

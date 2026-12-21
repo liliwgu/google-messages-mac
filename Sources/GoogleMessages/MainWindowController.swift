@@ -22,6 +22,8 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         // (inside the app's sandbox container), so pairing survives restarts.
         config.websiteDataStore = .default()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // Safari's warning for known scam and malware pages, for anything that loads in the window.
+        config.preferences.isFraudulentWebsiteWarningEnabled = true
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         config.userContentController.addUserScript(NotificationBridge.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
@@ -290,8 +292,9 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         case .allow:
             decisionHandler(.allow)
         case .openExternally:
-            // Only hand off links the user clicked, never page-initiated redirects.
-            if action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
+            // Only hand off links the user clicked, never page-initiated redirects,
+            // and check them for scam signs first.
+            if action.navigationType == .linkActivated { LinkPrompt.open(url, from: window) }
             decisionHandler(.cancel)
         case .block:
             decisionHandler(.cancel)
@@ -309,7 +312,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url, let scheme = url.scheme?.lowercased(),
            NavigationPolicy.isExternalScheme(scheme) {
-            NSWorkspace.shared.open(url)
+            LinkPrompt.open(url, from: window)
         }
         return nil
     }

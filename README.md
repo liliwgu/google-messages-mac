@@ -43,6 +43,10 @@ so nobody else can push a version to your Mac.
 Your messages and pinned conversations live on your phone, and the app's code and builds live in
 this GitHub repo. The only thing kept on the Mac is your **To-Do list**, so back that up:
 
+- **File > Turn On Automatic Backup** (recommended): pick a folder, ideally in iCloud Drive, and a password.
+  The app then saves a password-protected copy there whenever the list changes, plus one dated copy a
+  week (the last four are kept). Save the password in your password manager: it's also kept in this
+  Mac's Keychain, but you won't have that if the Mac dies.
 - **File > Export To-Dos** saves a password-protected copy. Keep it somewhere you'll still have if the
   Mac dies (iCloud Drive, a USB stick, your password manager's file storage), and export again now and then.
 - Migration Assistant and Time Machine also carry the list across, since it lives in the app's folder in your Library.
@@ -102,6 +106,14 @@ Turn it off under **View > Preview on Hover**.
 If you did open a chat and want it back in your unread list, press **Cmd-U**, or pick
 "Mark as unread" from Google's own menu. Either way the app then closes the chat, so it doesn't turn read again
 while it's on screen. Marking unread doesn't take back a read receipt the other person may already have seen.
+
+## Scam link check
+
+Clicking a link in a message shows the real website before it opens in your browser. If the link
+has common scam signs (a fake USPS, bank or toll site, look-alike letters, a shortened link and
+so on), you get a red warning that says why, and **Don't Open** is the default. Nothing is sent
+anywhere to check a link. For websites you trust you can tick **Always open … links without asking**;
+**Messages for Web > Ask Before Opening Every Link Again** undoes that.
 
 ## Notifications
 
