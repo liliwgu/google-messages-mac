@@ -1,0 +1,36 @@
+name: Mark known good
+
+# Run this (Actions > Mark known good > Run workflow) once a release has been tried and works.
+# It copies that release's app to the fixed "known-good" release, which is what to install on a
+# new Mac. Automatic updates still follow the newest release; this only changes the safe fallback.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release that works, like v0.1.30. Leave blank for the newest release."
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  mark:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy the release to known-good
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERSION" ]; then
+            VERSION="$(gh release view --repo "$REPO" --json tagName -q .tagName)"
+          fi
+          [[ "$VERSION" =~ ^v0\.1\.[0-9]+$ ]] || { echo "Not a release version: $VERSION"; exit 1; }
+          gh release download "$VERSION" --repo "$REPO" --pattern Messages-for-Web.zip --dir dl
+          COMMIT="$(gh api "repos/$REPO/commits/$VERSION" -q .sha)"
+          gh release delete known-good --repo "$REPO" --cleanup-tag --yes 2>/dev/null || true
+          gh release create known-good dl/Messages-for-Web.zip --repo "$REPO" --target "$COMMIT" \
+            --latest=false --title "Known good: $VERSION" \
+            --notes "The newest version confirmed working ($VERSION, marked $(date -u +%Y-%m-%d)). Install this one on a new Mac: download Messages-for-Web.zip, unzip, and drag the app into Applications. It then updates itself."

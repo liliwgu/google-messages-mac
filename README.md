@@ -9,12 +9,14 @@ A small native macOS app that wraps [Google Messages for web](https://messages.g
 
 ## Install
 
-1. Download `Messages-for-Web.zip` from the latest [release](https://github.com/liliwgu/google-messages-mac/releases/latest).
+1. Download `Messages-for-Web.zip` from the [known-good release](https://github.com/liliwgu/google-messages-mac/releases/tag/known-good),
+   the newest version confirmed to work. (The [latest release](https://github.com/liliwgu/google-messages-mac/releases/latest) is newer but may not have been tried yet.)
 2. Unzip it and drag **Messages for Web** into Applications.
 3. Open it. The first time, macOS will say it can't verify the developer. Go to
    **System Settings > Privacy & Security**, scroll down, and click **Open Anyway**. You only do this once.
 
-The app is ad-hoc signed for personal use (see [SECURITY.md](SECURITY.md) for Developer ID signing).
+The app is signed with its own certificate for personal use (see [SECURITY.md](SECURITY.md)), not an Apple
+Developer ID, which is why macOS asks once. **Messages for Web > About** shows which version you have.
 
 ### Tests
 
@@ -51,13 +53,19 @@ this GitHub repo. The only thing kept on the Mac is your **To-Do list**, so back
   Mac dies (iCloud Drive, a USB stick, your password manager's file storage), and export again now and then.
 - Migration Assistant and Time Machine also carry the list across, since it lives in the app's folder in your Library.
 
-1. On the new Mac, install the app from the latest release (steps above).
+1. On the new Mac, install the app from the **known-good** release (steps above).
 2. Open it and scan the QR code with your phone to pair.
 3. **File > Import To-Dos**, pick your backup and type its password.
 4. On your phone, go to Google Messages > profile picture > **Device pairing** and remove the old computer.
 
 Every change pushed to `main` is built automatically on GitHub and published as a new release,
 so a ready-to-install copy is always there, and installed copies pick it up on their own.
+
+### Marking a version as known good
+
+Once a new version has been used for a while and works, mark it so it becomes the one to install on a
+new Mac: on GitHub go to **Actions > Mark known good > Run workflow**, type the version (shown in
+**Messages for Web > About**, like `0.1.30` → `v0.1.30`), and run it. Or ask Claude to do it.
 
 ## Pairing
 
