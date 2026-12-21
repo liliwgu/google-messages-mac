@@ -13,6 +13,32 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      # The app's own signing certificate (made once with scripts/make-signing-cert.sh), so every
+      # build is the same app to macOS and updates keep its permissions and data. It goes into a
+      # throwaway keychain that only this job uses. Without the secrets the build is ad-hoc signed.
+      - name: Load signing certificate
+        env:
+          SIGNING_CERT_P12: ${{ secrets.SIGNING_CERT_P12 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_CERT_P12" ]; then
+            echo "::warning::SIGNING_CERT_P12 secret is not set, so this build is ad-hoc signed and an update may reset the app's permissions."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KC_PASS="$(openssl rand -hex 24)"
+          security create-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN"
+          printf '%s' "$SIGNING_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$SIGNING_CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          # The certificate is self-made, so macOS lists it as untrusted; codesign can still sign with it.
+          HASH="$(security find-identity -p codesigning "$KEYCHAIN" | awk '/^ *[0-9]+\)/ {print $2; exit}')"
+          [ -n "$HASH" ] || { echo "No signing identity found in SIGNING_CERT_P12"; exit 1; }
+          echo "SIGN_IDENTITY=$HASH" >> "$GITHUB_ENV"
       - name: Build app
         env:
           APP_BUILD: ${{ github.run_number }}
@@ -29,6 +55,7 @@ jobs:
         run: |
           codesign -d --entitlements - --xml "build/Messages for Web.app" | plutil -p -
           codesign -dv "build/Messages for Web.app" 2>&1 | grep -q "runtime" || { echo "hardened runtime missing"; exit 1; }
+          codesign -d -r- "build/Messages for Web.app" 2>&1 | grep designated
       - name: Zip app
         run: cd build && ditto -c -k --keepParent "Messages for Web.app" "Messages-for-Web.zip"
       # Releases (below) are the lasting copy, so a full artifact quota must not block them.

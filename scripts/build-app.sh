@@ -39,14 +39,17 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 # Sign with the sandbox entitlements and the hardened runtime.
-# SIGN_IDENTITY defaults to "-" (ad-hoc), which is enough for your own Mac.
+# SIGN_IDENTITY defaults to "-" (ad-hoc), which is enough for your own Mac. CI sets it to the
+# app's own certificate (see scripts/make-signing-cert.sh), so every build is the same app to macOS.
 # Sparkle's parts are signed first, inside out, as Sparkle's sandboxing guide describes.
 ID="${SIGN_IDENTITY:--}"
-codesign --force --options runtime --sign "$ID" "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
-codesign --force --options runtime --sign "$ID" "$SPARKLE/Versions/B/Autoupdate"
-codesign --force --options runtime --sign "$ID" "$SPARKLE/Versions/B/Updater.app"
-codesign --force --options runtime --sign "$ID" "$SPARKLE"
-codesign --force --options runtime \
+# Apple's timestamp service only accepts Apple-issued certificates.
+case "$ID" in "Developer ID"*) TS="--timestamp" ;; *) TS="--timestamp=none" ;; esac
+codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
+codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE/Versions/B/Autoupdate"
+codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE/Versions/B/Updater.app"
+codesign --force --options runtime "$TS" --sign "$ID" "$SPARKLE"
+codesign --force --options runtime "$TS" \
   --entitlements Resources/GoogleMessages.entitlements \
   --sign "$ID" "$APP"
 codesign --verify --strict --verbose=2 "$APP"

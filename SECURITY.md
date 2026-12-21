@@ -27,8 +27,18 @@ What the app does to keep your messages safe:
 
 ## Signing
 
-By default the build is ad-hoc signed, which is fine for your own Mac. To sign with an Apple Developer ID
-(proves the app hasn't been tampered with, and avoids the first-launch warning), set `SIGN_IDENTITY` before building:
+GitHub signs every build with the app's own certificate, kept in the `SIGNING_CERT_P12` and
+`SIGNING_CERT_PASSWORD` repository secrets and loaded only into a throwaway keychain during the build.
+Because the signature is the same every time, macOS treats each update as the same app: notification
+permission, Open at Login and the app's data carry over, and a build signed by anyone else is a different
+app that can't read this one's data. Make the certificate once with `scripts/make-signing-cert.sh` and keep
+the copy it saves, with its password, in your password manager. If it's lost, run the script again; the
+only cost is that macOS asks for permissions once more after the next update. Without the secrets the
+build falls back to ad-hoc signing, which changes with every build.
+
+The certificate is self-made, not an Apple Developer ID, so macOS still asks you to click **Open Anyway**
+the first time you open a downloaded copy. To sign with an Apple Developer ID instead (removes that
+warning, needs a paid Apple developer account), set `SIGN_IDENTITY` before building:
 
 ```sh
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/build-app.sh
