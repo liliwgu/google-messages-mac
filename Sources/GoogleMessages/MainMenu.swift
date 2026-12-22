@@ -102,6 +102,11 @@ enum MainMenu {
         ])
         NSApp.windowsMenu = windowMenu
 
+        let helpMenu = submenu("Help", [
+            item("Copy Unread Tab Report", #selector(AppDelegate.copyUnreadReport(_:)), "", target: target),
+        ])
+        NSApp.helpMenu = helpMenu
+
         return main
     }
 

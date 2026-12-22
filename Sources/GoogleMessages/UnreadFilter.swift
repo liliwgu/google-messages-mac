@@ -23,6 +23,19 @@ enum UnreadFilter {
                                    in: nil, in: world) { _ in }
     }
 
+    /// A plain-text report of what the Unread tab sees: chat names and which
+    /// ones count as unread, never message text. For troubleshooting, since
+    /// the window is kept out of screenshots.
+    static func report(from webView: WKWebView, completion: @escaping (String) -> Void) {
+        webView.evaluateJavaScript("window.__gmUnread ? window.__gmUnread.report() : 'Unread script not loaded';",
+                                   in: nil, in: world) { result in
+            switch result {
+            case .success(let value): completion(value as? String ?? "No report")
+            case .failure(let error): completion("Report failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
     static func apply(to webView: WKWebView) {
         webView.evaluateJavaScript("window.__gmUnread && window.__gmUnread.set(\(isOn));",
                                    in: nil, in: world) { _ in }
@@ -45,16 +58,18 @@ enum UnreadFilter {
       html.appendChild(style);
 
       // Several signals, because Google can change its page markup.
-      const isUnread = (item) => {
-        if (item.querySelector('[data-e2e-is-unread="true"]') ||
-            item.getAttribute('data-e2e-is-unread') === 'true' ||
-            item.querySelector('[class*="unread"]') ||
-            /\\bunread\\b/i.test(item.getAttribute('aria-label') || '') ||
-            item.querySelector('[aria-label*="nread"]')) return true;
+      const nameEl = (item) => item.querySelector('[data-e2e-conversation-name], .name, h3, h2');
+      const unreadSignals = (item) => {
+        const found = [];
+        if (item.querySelector('[data-e2e-is-unread="true"]') || item.getAttribute('data-e2e-is-unread') === 'true') found.push('e2e');
+        if (item.querySelector('[class*="unread"]')) found.push('class');
+        if (/\\bunread\\b/i.test(item.getAttribute('aria-label') || '') || item.querySelector('[aria-label*="nread"]')) found.push('label');
         // Last resort: Google draws an unread chat's name in bold.
-        const name = item.querySelector('[data-e2e-conversation-name], .name, h3, h2');
-        return !!name && parseInt(getComputedStyle(name).fontWeight, 10) >= 600;
+        const name = nameEl(item);
+        if (name && parseInt(getComputedStyle(name).fontWeight, 10) >= 600) found.push('bold');
+        return found;
       };
+      const isUnread = (item) => unreadSignals(item).length > 0;
       // Never hide the conversation you have open.
       const isSelected = (item) =>
         !!item.querySelector('[aria-selected="true"], .selected') || item.classList.contains('selected');
@@ -95,7 +110,8 @@ enum UnreadFilter {
       // to scroll, so older unread chats would never load. While the filter is
       // on, scroll the full (hidden-from-view) list to the bottom until Google
       // stops adding chats, then filter it.
-      const MAX_ITEMS = 1500, MAX_ROUNDS = 80, ROUND_WAIT_MS = 1500;
+      // Google fetches older chats from the phone, which can take several seconds.
+      const MAX_ITEMS = 1500, MAX_ROUNDS = 120, ROUND_WAIT_MS = 4000, SPINNER_WAIT_MS = 20000;
       const scroller = () => {
         const first = document.querySelector(ITEM);
         for (let el = first && first.parentElement; el && el !== document.body; el = el.parentElement) {
@@ -105,20 +121,35 @@ enum UnreadFilter {
         return null;
       };
       const count = () => document.querySelectorAll(ITEM).length;
-      const waitForMore = (before) => new Promise((resolve) => {
+      // Google shows a spinner under the list while it fetches more chats.
+      const spinning = (sc) => !!sc.querySelector('mat-spinner, mat-progress-spinner, [role="progressbar"], [class*="spinner"], [class*="loading"]');
+      const waitForMore = (before, sc) => new Promise((resolve) => {
         const started = Date.now();
         const tick = () => {
-          if (count() > before || Date.now() - started > ROUND_WAIT_MS || !on) resolve();
-          else setTimeout(tick, 100);
+          const waited = Date.now() - started;
+          if (count() > before || !on || waited > SPINNER_WAIT_MS ||
+              (waited > ROUND_WAIT_MS && !spinning(sc))) resolve();
+          else setTimeout(tick, 150);
         };
-        setTimeout(tick, 100);
+        setTimeout(tick, 150);
       });
       let loading = false;
+      let lastRun = 'not run yet';
+      const describe = (el) => el ? (el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+        (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\\s+/).join('.') : '')) : 'none';
       const loadOlder = async () => {
         if (loading || !on) return;
         const sc = scroller();
-        if (!sc) return;
+        if (!sc) {
+          // The list may not be laid out yet; try again shortly.
+          lastRun = 'no scrolling list found (' + count() + ' chats on page)';
+          loadedOnce = false;
+          setTimeout(() => { if (on && !loadedOnce && !loading) { loadedOnce = true; loadOlder(); } }, 2000);
+          return;
+        }
         loading = true;
+        const startCount = count(), started = Date.now();
+        let rounds = 0, endedBy = 'max rounds';
         sc.setAttribute('data-gm-scroller', '');
         const r = sc.getBoundingClientRect();
         const note = document.createElement('div');
@@ -131,16 +162,21 @@ enum UnreadFilter {
           let last = -1, still = 0;
           for (let round = 0; round < MAX_ROUNDS && on; round++) {
             const n = count();
-            if (n >= MAX_ITEMS) break;
-            if (n === last) { if (++still >= 2) break; } else { still = 0; last = n; }
+            rounds = round + 1;
+            if (n >= MAX_ITEMS) { endedBy = 'chat cap'; break; }
+            if (Date.now() - started > 180000) { endedBy = 'time limit'; break; }
+            if (n === last) { if (++still >= 2) { endedBy = 'no more chats loaded'; break; } } else { still = 0; last = n; }
             const items = document.querySelectorAll(ITEM);
             const end = items[items.length - 1];
             if (end) end.scrollIntoView({ block: 'end' });
             sc.scrollTop = sc.scrollHeight;
             sc.dispatchEvent(new Event('scroll'));
-            await waitForMore(n);
+            await waitForMore(n, sc);
           }
+          if (!on) endedBy = 'switched to All';
         } finally {
+          lastRun = 'list ' + describe(sc) + ', ' + startCount + ' -> ' + count() + ' chats, ' + rounds + ' rounds, ' +
+            Math.round((Date.now() - started) / 1000) + 's, stopped: ' + endedBy;
           sc.scrollTop = 0;
           html.classList.remove('gm-unread-loading');
           note.remove();
@@ -158,6 +194,26 @@ enum UnreadFilter {
         attributeFilter: ['class', 'aria-selected', 'data-e2e-is-unread', 'aria-label'] });
 
       window.__gmUnread = {
+        report() {
+          const items = [...document.querySelectorAll(ITEM)];
+          const lines = [
+            'Unread tab report',
+            'Filter on: ' + on + ', chats on page: ' + items.length +
+              ', unread found: ' + items.filter(isUnread).length,
+            'Older-chat loading: ' + lastRun,
+            'Scrolling list now: ' + describe(scroller()) + (scroller() && spinning(scroller()) ? ' (spinner showing)' : ''),
+            ''
+          ];
+          items.forEach((item, i) => {
+            const name = ((nameEl(item) || {}).textContent || '?').trim().slice(0, 40);
+            const sig = unreadSignals(item);
+            const w = nameEl(item) ? getComputedStyle(nameEl(item)).fontWeight : '?';
+            lines.push((i + 1) + '. ' + name + ' | ' + (sig.length ? 'UNREAD (' + sig.join(',') + ')' : 'read') +
+              ' | weight ' + w + (isSelected(item) ? ' | open' : '') +
+              (item.getAttribute('data-gm-read') === '1' ? ' | hidden' : ''));
+          });
+          return lines.join(String.fromCharCode(10));
+        },
         releaseOpen() {
           const open = [...document.querySelectorAll(ITEM)].find(isSelected);
           released = open ? keyOf(open) : null;

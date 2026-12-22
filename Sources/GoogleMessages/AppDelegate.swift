@@ -83,6 +83,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func backUpNow(_ sender: Any?) { TodoAutoBackup.backUpNow(reportTo: NSApp.keyWindow) }
     @objc func turnOffAutoBackup(_ sender: Any?) { TodoAutoBackup.turnOff(from: NSApp.keyWindow) }
     @objc func backupStatus(_ sender: Any?) {}
+    @objc func copyUnreadReport(_ sender: Any?) {
+        guard !AppLock.shared.isLocked else { return }  // chat names stay behind the lock
+        UnreadFilter.report(from: windowController.webView) { text in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            let alert = NSAlert()
+            alert.messageText = "Unread tab report copied"
+            alert.informativeText = "Paste it into your chat with Claude. It lists chat names and which ones count as unread, but no message text."
+            alert.runModal()
+        }
+    }
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
     @objc func clearCacheAndReload(_ sender: Any?) { windowController.clearCacheAndReload() }
     @objc func zoomIn(_ sender: Any?) { windowController.setZoom(windowController.webView.pageZoom + 0.1) }
@@ -133,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item.title = TodoAutoBackup.statusLine
             return false
         }
+        if item.action == #selector(copyUnreadReport(_:)) { return !AppLock.shared.isLocked }
         if item.action == #selector(backUpNow(_:)) || item.action == #selector(turnOffAutoBackup(_:)) {
             return TodoAutoBackup.isOn && !AppLock.shared.isLocked
         }
