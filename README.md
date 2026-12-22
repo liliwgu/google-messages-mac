@@ -152,8 +152,10 @@ reopen it. To change that, use the **Messages for Web** menu (or the menu bar ic
 - **Lock After** can also lock it when your Mac sleeps or locks, or after 1, 5 or 15 minutes or 1 hour unused.
 - **Lock Now** (Cmd-L) locks it straight away.
 
-New-message notifications still arrive while it's locked. The windows are also kept out of screenshots
-and screen sharing where macOS allows it.
+New-message notifications still arrive while it's locked.
+
+**Block Screenshots** (same menus) keeps the windows out of screenshots and screen sharing where macOS
+allows it. It's on by default; turn it off when you want to take a screenshot of a chat.
 
 ## Pin conversations
 

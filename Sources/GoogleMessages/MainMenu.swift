@@ -32,6 +32,7 @@ enum MainMenu {
             .separator(),
             item("Lock Now", #selector(AppDelegate.lockNow(_:)), "l", target: target),
             item("Require Touch ID", #selector(AppDelegate.toggleAppLock(_:)), "", target: target),
+            item("Block Screenshots", #selector(AppDelegate.toggleScreenshotBlock(_:)), "", target: target),
             lockAfterItem(target: target),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
