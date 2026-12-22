@@ -94,13 +94,16 @@ enum ConversationMenu {
         case .noConversation:
             alert.messageText = "No conversation is open"
             alert.informativeText = "Open a conversation first, then press \(shortcut)."
+        case .noOption where action == .togglePin:
+            // Google's help says pinning is done on the phone; the web page
+            // only shows pins.
+            alert.messageText = "Pin and unpin on your phone"
+            alert.informativeText = "Google Messages on the web doesn't offer Pin or Unpin, so the app can't do it here. "
+                + "On your phone, press and hold the chat, then tap Pin or Unpin. It updates here within a few seconds."
         case .noOption:
             alert.messageText = "Couldn't find \(option)"
             alert.informativeText = "Google's page didn't offer the option for this conversation. "
-                + (action == .togglePin
-                    ? "Google may not offer pinning on the web for your account yet. You can pin on your phone and it will show here. "
-                    : "")
-                + "Google may also have changed the page; you can still use the conversation's menu by hand."
+                + "Google may have changed the page; you can still use the conversation's menu by hand."
         }
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
