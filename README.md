@@ -157,15 +157,15 @@ and screen sharing where macOS allows it.
 
 ## Pin conversations
 
-Right-click a conversation in the list and choose **Pin** or **Unpin**, like pressing and holding on
-your phone. The chat isn't opened, so it stays unread. Or press **Cmd-P** (**File > Pin or Unpin
-Conversation**) in an open chat. This uses Google's own Pin,
-so it's the same list of pinned chats you see on your phone, and pinning or unpinning on either one
-shows up on the other. Google Messages pins whole conversations, not single messages.
+Pin and unpin chats on your phone: press and hold the chat, then tap **Pin** or **Unpin**. Pinned chats
+show at the top of the list here too and update within a few seconds. Google's help says pinning is done
+on the phone, and Google Messages on the web doesn't offer Pin or Unpin, so the app can't do it from the Mac.
+**Cmd-P** (**File > Pin or Unpin Conversation**) tries anyway, in case Google adds it, and otherwise says so.
 
 ## Mark messages "to do"
 
-In an open chat, any of these adds a message to the **To-Do list** (Shift-Cmd-T, or **Window > To-Do List**):
+In an open chat, any of these adds a message to the **To-Do list** (the **To-Do** button at the top of the
+window, Shift-Cmd-T, or **Window > To-Do List**):
 
 - Right-click the message and choose **Add to To-Do List**.
 - Rest the pointer on the message and press **Cmd-T**.

@@ -14,6 +14,13 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
     private let filterControl = NSSegmentedControl(labels: ["All", "Unread"], trackingMode: .selectOne,
                                                    target: nil, action: nil)
     private var titleObservation: NSKeyValueObservation?
+    private let todoButton = NSButton(title: "To-Do", target: nil, action: nil)
+
+    /// Shows how many to-dos are open, e.g. "To-Do (3)".
+    private func updateTodoButton() {
+        let open = TodoStore.shared.openCount
+        todoButton.title = open == 0 ? "To-Do" : "To-Do (\(open))"
+    }
     private let lockView = LockView()
 
     init() {
@@ -87,14 +94,28 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         // its vertical center, so it lines up with the window title and the
         // traffic-light buttons instead of hugging the top edge.
         let titlebarHeight = window.frame.height - window.contentLayoutRect.height
-        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 140,
+        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 250,
                                           height: titlebarHeight > 0 ? titlebarHeight : 28))
         filterControl.translatesAutoresizingMaskIntoConstraints = false
         holder.addSubview(filterControl)
+        // "To-Do" button beside the switch opens the To-Do list (Shift-Cmd-T).
+        todoButton.bezelStyle = .rounded
+        todoButton.controlSize = .small
+        todoButton.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
+        todoButton.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: nil)
+        todoButton.imagePosition = .imageLeading
+        todoButton.target = nil  // reaches AppDelegate through the responder chain
+        todoButton.action = #selector(AppDelegate.showTodoList(_:))
+        todoButton.toolTip = "Show your To-Do list (Shift-Cmd-T)"
+        todoButton.translatesAutoresizingMaskIntoConstraints = false
+        holder.addSubview(todoButton)
         NSLayoutConstraint.activate([
             filterControl.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
             filterControl.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -10),
+            todoButton.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+            todoButton.trailingAnchor.constraint(equalTo: filterControl.leadingAnchor, constant: -10),
         ])
+        updateTodoButton()
         accessory.view = holder
         accessory.layoutAttribute = .trailing
         window.addTitlebarAccessoryViewController(accessory)
@@ -123,6 +144,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         NotificationCenter.default.addObserver(forName: TodoStore.didChange, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             TodoMarks.refresh(self.webView)
+            self.updateTodoButton()
         }
 
         // Closing the window (or hiding the app) counts as leaving the open chat,
