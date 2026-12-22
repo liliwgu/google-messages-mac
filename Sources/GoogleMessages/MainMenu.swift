@@ -131,7 +131,8 @@ enum MainMenu {
         for minutes in AppLock.minuteChoices {
             let title: String
             switch minutes {
-            case 0: title = "Only When Mac Sleeps or Locks"
+            case AppLock.onlyAtLaunch: title = "Only When the App Opens"
+            case 0: title = "When Mac Sleeps or Locks"
             case 60: title = "1 Hour"
             case 1: title = "1 Minute"
             default: title = "\(minutes) Minutes"

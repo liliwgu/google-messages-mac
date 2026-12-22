@@ -145,12 +145,12 @@ Notification Previews**: Show Name and Message, Show Name Only, or Show No Detai
 
 ## Touch ID lock
 
-The app opens locked and asks for Touch ID (or your Mac password). It locks again when your Mac sleeps
-or locks its screen, and after 5 minutes unused. Under the **Messages for Web** menu:
+The app asks for Touch ID (or your Mac password) once when it opens, and not again until you quit and
+reopen it. To change that, use the **Messages for Web** menu (or the menu bar icon):
 
+- **Require Touch ID** turns the lock on or off. Turning it off asks for Touch ID first.
+- **Lock After** can also lock it when your Mac sleeps or locks, or after 1, 5 or 15 minutes or 1 hour unused.
 - **Lock Now** (Cmd-L) locks it straight away.
-- **Lock After** sets the time: 1, 5 or 15 minutes, 1 hour, or only when your Mac sleeps or locks.
-- **Require Touch ID** turns the lock off or on. Turning it off asks for Touch ID first.
 
 New-message notifications still arrive while it's locked. The windows are also kept out of screenshots
 and screen sharing where macOS allows it.
