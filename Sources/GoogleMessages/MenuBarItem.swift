@@ -68,6 +68,8 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         add("New Conversation", #selector(AppDelegate.newConversation(_:)))
         add("To-Do List", #selector(AppDelegate.showTodoList(_:)))
         menu.addItem(.separator())
+        add("Require Touch ID", #selector(AppDelegate.toggleAppLock(_:)))
+        add("Block Screenshots", #selector(AppDelegate.toggleScreenshotBlock(_:)))
         add("Hide This Icon", #selector(AppDelegate.toggleMenuBarIcon(_:)))
         add("Quit Messages for Web", #selector(AppDelegate.quitFromMenuBar(_:)))
         return menu

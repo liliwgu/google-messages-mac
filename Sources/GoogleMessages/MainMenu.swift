@@ -32,6 +32,7 @@ enum MainMenu {
             .separator(),
             item("Lock Now", #selector(AppDelegate.lockNow(_:)), "l", target: target),
             item("Require Touch ID", #selector(AppDelegate.toggleAppLock(_:)), "", target: target),
+            item("Block Screenshots", #selector(AppDelegate.toggleScreenshotBlock(_:)), "", target: target),
             lockAfterItem(target: target),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
@@ -131,7 +132,8 @@ enum MainMenu {
         for minutes in AppLock.minuteChoices {
             let title: String
             switch minutes {
-            case 0: title = "Only When Mac Sleeps or Locks"
+            case AppLock.onlyAtLaunch: title = "Only When the App Opens"
+            case 0: title = "When Mac Sleeps or Locks"
             case 60: title = "1 Hour"
             case 1: title = "1 Minute"
             default: title = "\(minutes) Minutes"

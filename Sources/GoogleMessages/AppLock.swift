@@ -14,13 +14,15 @@ final class AppLock: NSObject {
 
     private static let enabledKey = "appLockEnabled"
     private static let minutesKey = "appLockMinutes"
-    /// Choices for Lock After. 0 means only when the Mac sleeps or locks.
-    static let minuteChoices = [1, 5, 15, 60, 0]
+    /// Choices for Lock After. -1 means only when the app opens (the default);
+    /// 0 means also when the Mac sleeps or locks; others add an idle time in minutes.
+    static let onlyAtLaunch = -1
+    static let minuteChoices = [onlyAtLaunch, 0, 1, 5, 15, 60]
 
     var isEnabled: Bool { UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true }
 
     var minutes: Int {
-        get { UserDefaults.standard.object(forKey: Self.minutesKey) as? Int ?? 5 }
+        get { UserDefaults.standard.object(forKey: Self.minutesKey) as? Int ?? Self.onlyAtLaunch }
         set { UserDefaults.standard.set(newValue, forKey: Self.minutesKey) }
     }
 
@@ -46,7 +48,10 @@ final class AppLock: NSObject {
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.checkIdle() }
     }
 
-    @objc private func systemHidden(_ note: Notification) { lock() }
+    @objc private func systemHidden(_ note: Notification) {
+        guard minutes != Self.onlyAtLaunch else { return }
+        lock()
+    }
     @objc private func appResigned(_ note: Notification) { inactiveSince = Date() }
     @objc private func appActivated(_ note: Notification) {
         checkIdle()

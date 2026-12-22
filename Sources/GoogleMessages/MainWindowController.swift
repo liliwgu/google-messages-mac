@@ -60,7 +60,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         window.minSize = NSSize(width: 480, height: 400)
         window.isReleasedWhenClosed = false  // closing only hides it
         // Keep the window out of screenshots and screen sharing where macOS allows it.
-        window.sharingType = .none
+        ScreenCaptureBlock.apply(to: window)
         // The page, with the lock screen on top of it while the app is locked.
         let container = NSView(frame: window.contentLayoutRect)
         webView.frame = container.bounds
