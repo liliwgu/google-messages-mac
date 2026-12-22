@@ -164,7 +164,8 @@ on the phone, and Google Messages on the web doesn't offer Pin or Unpin, so the 
 
 ## Mark messages "to do"
 
-In an open chat, any of these adds a message to the **To-Do list** (Shift-Cmd-T, or **Window > To-Do List**):
+In an open chat, any of these adds a message to the **To-Do list** (the **To-Do** button at the top of the
+window, Shift-Cmd-T, or **Window > To-Do List**):
 
 - Right-click the message and choose **Add to To-Do List**.
 - Rest the pointer on the message and press **Cmd-T**.
