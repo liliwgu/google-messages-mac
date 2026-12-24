@@ -32,10 +32,12 @@ cp -R "build/Messages for Web.app" /Applications/
 
 ## Updates install themselves
 
-You only install the app by hand once. After that it checks for a new version every hour,
-downloads it in the background, and installs it when the app has been in the background for
-10 minutes (it restarts quietly behind your other windows and stays paired), or when you quit it.
-To get an update right away, choose **Messages for Web > Check for Updates…**.
+You only install the app by hand once. After that it checks for a new version every 10 minutes
+and downloads it in the background. When it's ready, a blue **Update** pill appears at the top of
+the window: click it and the app restarts into the new version (you stay paired). If you don't,
+it installs by itself once the app has been in the background for 10 minutes (it restarts quietly
+behind your other windows), or when you quit it. To look for an update right now, choose
+**Messages for Web > Check for Updates…**.
 
 An update is installed only if it carries the project's signature (see [SECURITY.md](SECURITY.md)),
 so nobody else can push a version to your Mac.
