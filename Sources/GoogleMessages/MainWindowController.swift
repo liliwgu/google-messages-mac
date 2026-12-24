@@ -220,6 +220,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         UnreadFilter.isOn = on
         filterControl.selectedSegment = on ? 1 : 0
         UnreadFilter.apply(to: webView)
+        if on { UnreadFilter.closeOpenChat(in: webView) }
     }
 
     func setPeekOnHover(_ on: Bool) {

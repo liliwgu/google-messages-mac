@@ -36,6 +36,13 @@ enum UnreadFilter {
         }
     }
 
+    /// Called when you switch to Unread yourself (not on page loads, so a
+    /// chat opened from a notification stays open).
+    static func closeOpenChat(in webView: WKWebView) {
+        webView.evaluateJavaScript("window.__gmUnread && window.__gmUnread.closeOpenChat();",
+                                   in: nil, in: world) { _ in }
+    }
+
     static func apply(to webView: WKWebView) {
         webView.evaluateJavaScript("window.__gmUnread && window.__gmUnread.set(\(isOn));",
                                    in: nil, in: world) { _ in }
@@ -244,6 +251,15 @@ enum UnreadFilter {
               (item.getAttribute('data-gm-read') === '1' ? ' | hidden' : ''));
           });
           return lines.join(String.fromCharCode(10));
+        },
+        // Close the open chat, the same way KeepUnread does, so the right side
+        // doesn't keep showing a chat you've read. Google keeps a half-typed
+        // message as a draft on that chat.
+        closeOpenChat() {
+          const open = location.pathname.match(/\\/web\\/conversations\\/([^/?#]+)/);
+          if (!open || open[1] === 'new') return;
+          history.pushState(null, '', '/web/conversations');
+          window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
         },
         releaseOpen() {
           const open = [...document.querySelectorAll(ITEM)].find(isSelected);
