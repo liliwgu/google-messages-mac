@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-15-intel  # arm64 Mac runners were often unavailable (jobs cancelled after 15 min unassigned); this still builds a universal app
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
