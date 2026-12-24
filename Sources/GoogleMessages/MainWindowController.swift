@@ -15,6 +15,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
                                                    target: nil, action: nil)
     private var titleObservation: NSKeyValueObservation?
     private let todoButton = NSButton(title: "To-Do", target: nil, action: nil)
+    private let updatePill = UpdatePill()
 
     /// Shows how many to-dos are open, e.g. "To-Do (3)".
     private func updateTodoButton() {
@@ -94,7 +95,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         // its vertical center, so it lines up with the window title and the
         // traffic-light buttons instead of hugging the top edge.
         let titlebarHeight = window.frame.height - window.contentLayoutRect.height
-        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 250,
+        let holder = NSView(frame: NSRect(x: 0, y: 0, width: 330,
                                           height: titlebarHeight > 0 ? titlebarHeight : 28))
         filterControl.translatesAutoresizingMaskIntoConstraints = false
         holder.addSubview(filterControl)
@@ -109,13 +110,22 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         todoButton.toolTip = "Show your To-Do list (Shift-Cmd-T)"
         todoButton.translatesAutoresizingMaskIntoConstraints = false
         holder.addSubview(todoButton)
+        // "Update" pill, shown only when a new version is downloaded and ready. Click to restart into it.
+        updatePill.translatesAutoresizingMaskIntoConstraints = false
+        updatePill.isHidden = true
+        holder.addSubview(updatePill)
         NSLayoutConstraint.activate([
+            updatePill.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+            updatePill.trailingAnchor.constraint(equalTo: todoButton.leadingAnchor, constant: -10),
             filterControl.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
             filterControl.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -10),
             todoButton.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
             todoButton.trailingAnchor.constraint(equalTo: filterControl.leadingAnchor, constant: -10),
         ])
         updateTodoButton()
+        NotificationCenter.default.addObserver(forName: Updater.readyDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.updatePill.isHidden = false
+        }
         accessory.view = holder
         accessory.layoutAttribute = .trailing
         window.addTitlebarAccessoryViewController(accessory)

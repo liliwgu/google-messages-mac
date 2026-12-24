@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: - Menu actions
 
     @objc func checkForUpdates(_ sender: Any?) { updater.checkForUpdates(sender) }
+    @objc func installUpdateNow(_ sender: Any?) { updater.installUpdateNow(sender) }
     @objc func showMainWindow(_ sender: Any?) { windowController.bringToFront() }
     @objc func newConversation(_ sender: Any?) { windowController.newConversation() }
     @objc func toggleUnreadOnly(_ sender: Any?) { windowController.setUnreadOnly(!UnreadFilter.isOn) }
