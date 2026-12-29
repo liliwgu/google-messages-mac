@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func toggleInlineMedia(_ sender: Any?) { windowController.setInlineMedia(!InlineMedia.isOn) }
     @objc func markUnread(_ sender: Any?) { windowController.markCurrentConversationUnread() }
     @objc func togglePin(_ sender: Any?) { windowController.togglePinCurrentConversation() }
+    @objc func react(_ sender: Any?) { windowController.react(at: "hover") }
     @objc func toggleTodo(_ sender: Any?) { windowController.toggleTodo(at: "hover") }
     @objc func showTodoList(_ sender: Any?) {
         todoListController.showWindow(nil)
@@ -132,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Actions that show or change messages, or the to-do list. Off while locked.
     private static let lockedActions: Set<Selector> = [
         #selector(newConversation(_:)), #selector(markUnread(_:)), #selector(togglePin(_:)),
-        #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
+        #selector(react(_:)), #selector(toggleTodo(_:)), #selector(showTodoList(_:)), #selector(exportTodos(_:)),
         #selector(importTodos(_:)), #selector(reloadPage(_:)), #selector(clearCacheAndReload(_:)),
         #selector(setUpAutoBackup(_:)), #selector(nextConversation(_:)), #selector(previousConversation(_:)),
         #selector(goToConversationNumber(_:)),
