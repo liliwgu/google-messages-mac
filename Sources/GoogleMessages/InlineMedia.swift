@@ -4,17 +4,25 @@ import WebKit
 /// shows only as a file chip (name, size and a download arrow) are played
 /// right in the conversation instead.
 ///
-/// How it works: Google's download arrow fetches the attachment, decrypts it in
-/// the page, and hands it to the browser as a `blob:` link to save. For each
-/// media chip this script presses that arrow itself, catches the file before
-/// it would be saved, and puts a player under the chip that plays it from
-/// memory. Nothing is written to disk and nothing is sent anywhere; the file
-/// comes from the same Google request the arrow would make.
+/// Why Google shows a chip: Google's own video player plays a file from a
+/// `blob:` link it makes in the page. WebKit (unlike Chrome) won't play a
+/// blob that has no file type on it, so `play()` fails, Google decides the
+/// format is unsupported and falls back to the download chip. This script
+/// does two things:
 ///
-/// This script has to run in the page's own script world, because the file
-/// only exists inside the page's scripts. It only touches media chips inside
-/// the open conversation, and builds the player with DOM calls (never HTML
-/// text), so a file name can't inject code.
+/// 1. When the page builds a file from raw bytes with no type, it looks at the
+///    first bytes and, if they are a known video or audio format, labels the
+///    file with that type. Google's own player then plays it.
+/// 2. If a chip still shows, it presses Google's download arrow itself,
+///    catches the file on its way to Google's hidden save frame, labels it
+///    with the right type, and plays it under the chip from memory.
+///
+/// Nothing is written to disk and nothing is sent anywhere; the file comes
+/// from the same Google request the arrow would make. This script has to run
+/// in the page's own script world, because the file only exists inside the
+/// page's scripts. It only touches media chips inside the open conversation,
+/// and builds the player with DOM calls (never HTML text), so a file name
+/// can't inject code.
 enum InlineMedia {
     private static let defaultsKey = "inlineMedia"
 
@@ -39,74 +47,147 @@ enum InlineMedia {
     (() => {
       if (location.hostname !== 'messages.google.com' || window.__gmInlineMedia) return;
       const LIMIT_MB = \(autoLoadLimitMB);
+      const FETCH_TIMEOUT_MS = 60000;  // the phone can be slow to send a file
       const MEDIA = /\\.(mp4|m4v|mov|3gp|3gpp|webm|gif|jpe?g|png|webp|heic|heif|mp3|m4a|aac|amr|ogg|oga|opus|wav)$/i;
+      const extOf = (name) => ((name.match(/\\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
       const kindOf = (name) => {
-        const ext = (name.match(/\\.([a-z0-9]+)$/i) || [])[1] || '';
-        if (/^(mp4|m4v|mov|3gp|3gpp|webm)$/i.test(ext)) return 'video';
-        if (/^(mp3|m4a|aac|amr|ogg|oga|opus|wav)$/i.test(ext)) return 'audio';
+        const ext = extOf(name);
+        if (/^(mp4|m4v|mov|3gp|3gpp|webm)$/.test(ext)) return 'video';
+        if (/^(mp3|m4a|aac|amr|ogg|oga|opus|wav)$/.test(ext)) return 'audio';
         return 'image';
       };
+      const TYPE_BY_EXT = {
+        mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', '3gp': 'video/3gpp', '3gpp': 'video/3gpp',
+        webm: 'video/webm', gif: 'image/gif', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+        webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', mp3: 'audio/mpeg', m4a: 'audio/mp4',
+        aac: 'audio/aac', amr: 'audio/amr', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav',
+      };
+      const isGeneric = (t) => !t || /^application\\/(octet-stream|binary)$/i.test(t);
       let enabled = true;
 
-      // --- Catch the file Google hands to the browser to save --------------
-      // While one of our own presses is in flight, remember the Blobs the page
-      // turns into blob: URLs, so the caught file can be played even if the
-      // page revokes its own URL. Nothing is kept outside that window, so
-      // files the page makes for other reasons are never held in memory.
-      let waiting = null;  // { resolve, timer } while our own press is in flight
-      const blobs = new Map();
-      const origCreate = URL.createObjectURL;
-      URL.createObjectURL = function (obj) {
-        const url = origCreate.apply(this, arguments);
-        if (waiting && obj instanceof Blob) blobs.set(url, obj);
-        return url;
+      // --- 1. Label untyped media files so WebKit will play them -----------
+      // Reads only the first 12 bytes of byte arrays the page hands to Blob.
+      const sniff = (b) => {
+        if (b.length < 12) return '';
+        const at = (i, str) => [...str].every((c, k) => b[i + k] === c.charCodeAt(0));
+        if (at(4, 'ftyp')) {
+          if (at(8, 'qt  ')) return 'video/quicktime';
+          if (at(8, '3gp') || at(8, '3g2')) return 'video/3gpp';
+          if (at(8, 'M4A ')) return 'audio/mp4';
+          if (at(8, 'heic') || at(8, 'heix') || at(8, 'mif1')) return '';
+          return 'video/mp4';
+        }
+        if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'video/webm';
+        if (at(0, '#!AMR')) return 'audio/amr';
+        if (at(0, 'OggS')) return 'audio/ogg';
+        if (at(0, 'RIFF') && at(8, 'WAVE')) return 'audio/wav';
+        return '';
       };
+      const bytesOf = (part) => {
+        if (part instanceof ArrayBuffer) return new Uint8Array(part, 0, Math.min(12, part.byteLength));
+        if (ArrayBuffer.isView(part)) return new Uint8Array(part.buffer, part.byteOffset, Math.min(12, part.byteLength));
+        return null;
+      };
+      const OrigBlob = window.Blob;
+      try {
+        window.Blob = new Proxy(OrigBlob, {
+          construct(target, args, newTarget) {
+            try {
+              const [parts, opts] = args;
+              if (enabled && Array.isArray(parts) && parts.length && isGeneric(opts && opts.type)) {
+                const head = bytesOf(parts[0]);
+                const type = head && sniff(head);
+                if (type) args = [parts, Object.assign({}, opts, { type })];
+              }
+            } catch (_) {}
+            return Reflect.construct(target, args, newTarget);
+          },
+        });
+      } catch (_) {}
 
-      const isGoogle = (h) => h === 'google.com' || /\\.(google|gstatic|googleusercontent|googleapis)\\.com$/.test(h);
-      const catchDownload = (a) => {
-        if (!waiting || !(a instanceof HTMLAnchorElement) || !a.hasAttribute('download')) return false;
-        let found = null;
+      // --- 2. Catch the file Google hands to its hidden save frame ----------
+      // Google's download arrow posts { code, paramNames: ['blob', 'filename'],
+      // values } over a MessageChannel to a sandboxed frame that saves it.
+      // While one of our own presses is in flight, take the Blob from that
+      // message, answer Google's channel so its code carries on normally, and
+      // don't pass the save request on.
+      let waiting = null;  // { resolve, timer } while our own press is in flight
+      const finish = (found) => {
+        const w = waiting; waiting = null;
+        if (w) { clearTimeout(w.timer); w.resolve(found); }
+      };
+      const origPost = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (data, transfer) {
         try {
-          const u = new URL(a.href, location.href);
-          if (u.protocol === 'blob:') {
-            const blob = blobs.get(a.href);
-            // Our own URL for the file, so it lives exactly as long as our player needs it.
-            found = blob ? { src: origCreate.call(URL, blob), size: blob.size, own: true }
-                         : { src: a.href, size: 0, own: false };
-          } else if (u.protocol === 'https:' && isGoogle(u.hostname)) {
-            found = { src: u.href, size: 0, own: false };
+          if (waiting && data && typeof data.code === 'string' && Array.isArray(data.paramNames)) {
+            const i = data.paramNames.indexOf('blob');
+            const blob = i >= 0 && data.values && data.values[i];
+            if (blob instanceof OrigBlob) {
+              const list = Array.isArray(transfer) ? transfer : (transfer && transfer.transfer) || [];
+              const reply = list.find((p) => p instanceof MessagePort);
+              finish({ blob });
+              if (reply) { try { reply.postMessage({ result: null }); } catch (_) {} }
+              return;
+            }
           }
         } catch (_) {}
-        if (!found) return false;
-        const w = waiting; waiting = null; clearTimeout(w.timer);
-        blobs.clear();
-        w.resolve(found);
-        return true;
+        return origPost.apply(this, arguments);
+      };
+
+      // Older path: the page clicks an <a download> itself.
+      const isGoogle = (h) => h === 'google.com' || /\\.(google|gstatic|googleusercontent|googleapis)\\.com$/.test(h);
+      const catchAnchor = (a) => {
+        if (!waiting || !(a instanceof HTMLAnchorElement) || !a.hasAttribute('download')) return false;
+        try {
+          const u = new URL(a.href, location.href);
+          if (u.protocol === 'blob:' || u.protocol === 'data:' || (u.protocol === 'https:' && isGoogle(u.hostname))) {
+            finish({ url: u.href });
+            return true;
+          }
+        } catch (_) {}
+        return false;
       };
       const origClick = HTMLAnchorElement.prototype.click;
       HTMLAnchorElement.prototype.click = function () {
-        if (catchDownload(this)) return;
+        if (catchAnchor(this)) return;
         return origClick.apply(this, arguments);
       };
       const origDispatch = EventTarget.prototype.dispatchEvent;
       EventTarget.prototype.dispatchEvent = function (ev) {
-        if (ev && ev.type === 'click' && catchDownload(this)) return false;
+        if (ev && ev.type === 'click' && catchAnchor(this)) return false;
         return origDispatch.apply(this, arguments);
       };
       window.addEventListener('click', (ev) => {
         const a = ev.target && ev.target.closest && ev.target.closest('a[download]');
-        if (a && catchDownload(a)) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+        if (a && catchAnchor(a)) { ev.preventDefault(); ev.stopImmediatePropagation(); }
       }, true);
 
-      // Presses Google's download arrow and waits for the file. One at a time.
+      // Presses Google's download arrow and waits for the file. One at a time,
+      // and never longer than FETCH_TIMEOUT_MS, so nothing can stay stuck.
       let queue = Promise.resolve();
       const fetchVia = (button) => {
         const job = queue.then(() => new Promise((resolve) => {
-          waiting = { resolve, timer: setTimeout(() => { waiting = null; blobs.clear(); resolve(null); }, 30000) };
-          button.click();
+          waiting = { resolve, timer: setTimeout(() => { waiting = null; resolve(null); }, FETCH_TIMEOUT_MS) };
+          try { button.click(); } catch (_) { finish(null); }
         }));
         queue = job.then(() => {}, () => {});
         return job;
+      };
+
+      // Gives the file a playable blob: URL with the right type on it.
+      const toPlayable = async (found, name) => {
+        let blob = found.blob;
+        if (!blob && found.url && /^(blob|data):/.test(found.url)) {
+          blob = await (await fetch(found.url)).blob();
+        }
+        if (!blob) return { src: found.url, size: 0, own: false };
+        let type = blob.type;
+        if (isGeneric(type)) {
+          const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+          type = sniff(head) || TYPE_BY_EXT[extOf(name)] || '';
+        }
+        if (type && type !== blob.type) blob = new OrigBlob([blob], { type });
+        return { src: URL.createObjectURL(blob), size: blob.size, own: true };
       };
 
       // --- Find media chips in the open conversation ------------------------
@@ -116,13 +197,16 @@ enum InlineMedia {
         const s = document.createElement('style');
         s.id = STYLE_ID;
         s.textContent = `
-          .gm-inline-media { display: block; margin: 6px 0 2px; max-width: min(420px, 100%); }
+          .gm-inline-media { display: block; box-sizing: border-box; margin: 6px 0 2px; max-width: min(420px, 100%);
+            color: var(--gm-im-fg, #e3e3e3); font: 13px/1.4 -apple-system, sans-serif; flex: 0 0 auto; align-self: flex-start; }
           .gm-inline-media video, .gm-inline-media img { display: block; max-width: 100%; max-height: 480px;
             border-radius: 14px; background: #000; }
           .gm-inline-media audio { display: block; width: 300px; max-width: 100%; }
+          .gm-inline-media .gm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 2px; }
+          .gm-inline-media .gm-note { opacity: .85; }
           .gm-inline-media button { font: 13px -apple-system, sans-serif; padding: 6px 12px; border-radius: 14px;
-            border: 0; cursor: pointer; background: rgba(127,127,127,.25); color: inherit; }
-          .gm-inline-media .gm-note { font: 12px -apple-system, sans-serif; opacity: .6; padding: 4px 2px; }
+            border: 0; cursor: pointer; background: rgba(127,127,127,.3); color: inherit; }
+          .gm-inline-media button:hover { background: rgba(127,127,127,.45); }
           html.gm-inline-media-off .gm-inline-media { display: none; }
         `;
         (document.head || document.documentElement).appendChild(s);
@@ -137,7 +221,7 @@ enum InlineMedia {
       // A chip: the nearest ancestor of the file name that also holds a
       // download button, without reaching out to a whole message list.
       const chipFor = (nameEl) => {
-        let el = nameEl.parentElement;
+        let el = nameEl.closest('mws-file-download') || nameEl.parentElement;
         for (let i = 0; el && i < 6; i++, el = el.parentElement) {
           const buttons = [...el.querySelectorAll('button, [role="button"]')];
           const dl = buttons.find(isDownloadButton);
@@ -145,6 +229,21 @@ enum InlineMedia {
           if (el.matches('mws-message-wrapper, mws-messages-list, main, body')) break;
         }
         return null;
+      };
+
+      // Where the player goes: after the chip's whole bordered box, inside the
+      // message's column, so it isn't squeezed into the chip or cut off by it.
+      const anchorFor = (chip) =>
+        chip.closest('[data-e2e-message-content], .unsupported-video, .file-attachment-msg') || chip;
+
+      // Text colour that matches the chip's own text, so it reads on light and dark themes.
+      const textColor = (el) => {
+        try {
+          const c = getComputedStyle(el).color;
+          const m = c && c.match(/\\d+(\\.\\d+)?/g);
+          if (m && m.length >= 3 && (m.length < 4 || parseFloat(m[3]) > 0.3)) return c;
+        } catch (_) {}
+        return '';
       };
 
       const sizeMB = (chip) => {
@@ -175,13 +274,41 @@ enum InlineMedia {
           if (old.own) setTimeout(() => URL.revokeObjectURL(old.src), 60000);  // let a playing copy finish loading
         }
       };
+      const forget = (key) => {
+        const old = cache.get(key);
+        cache.delete(key);
+        if (old && old.own) URL.revokeObjectURL(old.src);
+      };
       const recall = (key) => {
         const file = cache.get(key);
         if (file) { cache.delete(key); cache.set(key, file); }  // most recently used goes last
         return file;
       };
 
-      const render = (box, kind, src) => {
+      // A line of text with an optional button, e.g. "Couldn't load this video. [Try again]".
+      const status = (box, text, buttonLabel, onClick) => {
+        const row = document.createElement('div');
+        row.className = 'gm-row';
+        if (text) {
+          const note = document.createElement('span');
+          note.className = 'gm-note';
+          note.textContent = text;
+          row.appendChild(note);
+        }
+        if (buttonLabel) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = buttonLabel;
+          b.addEventListener('click', (ev) => { ev.stopPropagation(); onClick(); });
+          row.appendChild(b);
+        }
+        box.replaceChildren(row);
+      };
+
+      const MEDIA_ERRORS = { 1: 'stopped', 2: 'network error', 3: "couldn't decode it", 4: 'format not supported' };
+
+      const render = (job, src) => {
+        const { box, key, kind } = job;
         box.replaceChildren();
         let el;
         if (kind === 'video') {
@@ -195,32 +322,33 @@ enum InlineMedia {
           el.alt = '';
         }
         el.addEventListener('error', () => {
-          const note = document.createElement('div');
-          note.className = 'gm-note';
-          note.textContent = "This file can't be played here.";
-          box.replaceChildren(note);
+          const why = el.error && MEDIA_ERRORS[el.error.code];
+          forget(key);
+          status(box, "This " + kind + " won't play in the app" + (why ? ' (' + why + ').' : '.'),
+                 'Try again', () => load(job));
         });
         el.src = src;
         box.appendChild(el);
       };
 
-      const load = async (box, key, kind, button) => {
-        const note = document.createElement('div');
-        note.className = 'gm-note';
-        note.textContent = 'Loading…';
-        box.replaceChildren(note);
-        const file = await fetchVia(button);
-        if (!file) { offerLoad(box, key, kind, button, 'Couldn\\'t load. Try again'); return; }
+      const load = async (job) => {
+        const { box, key, kind, name } = job;
+        status(box, 'Loading ' + kind + '…');
+        let file = null, problem = 'Google didn\\'t send the file';
+        try {
+          const found = await fetchVia(job.button);
+          if (found) file = await toPlayable(found, name);
+          else problem = 'Google didn\\'t send the file in time. Your phone may be offline';
+        } catch (_) {
+          problem = 'Something went wrong getting the file';
+        }
+        if (!box.isConnected) { if (file) remember(key, file); return; }
+        if (!file || !file.src) {
+          status(box, 'Couldn\\'t load this ' + kind + '. ' + problem + '.', 'Try again', () => load(job));
+          return;
+        }
         remember(key, file);
-        if (box.isConnected) render(box, kind, file.src);
-      };
-
-      const offerLoad = (box, key, kind, button, label) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = label;
-        b.addEventListener('click', (ev) => { ev.stopPropagation(); load(box, key, kind, button); });
-        box.replaceChildren(b);
+        render(job, file.src);
       };
 
       const scan = () => {
@@ -246,12 +374,15 @@ enum InlineMedia {
                       '|' + name + '|' + sizeMB(chip);
           const box = document.createElement('div');
           box.className = 'gm-inline-media';
+          const fg = textColor(n.parentElement);
+          if (fg) box.style.setProperty('--gm-im-fg', fg);
           box.addEventListener('click', (ev) => ev.stopPropagation());
-          chip.insertAdjacentElement('afterend', box);
+          anchorFor(chip).insertAdjacentElement('afterend', box);
+          const job = { box, key, kind, name, button };
           const cached = recall(key);
-          if (cached) render(box, kind, cached.src);
-          else if (sizeMB(chip) > LIMIT_MB) offerLoad(box, key, kind, button, 'Load ' + kind);
-          else whenNearScreen(box, () => load(box, key, kind, button));
+          if (cached) render(job, cached.src);
+          else if (sizeMB(chip) > LIMIT_MB) status(box, '', 'Load ' + kind, () => load(job));
+          else whenNearScreen(box, () => load(job));
         }
       };
 
