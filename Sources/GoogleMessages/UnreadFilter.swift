@@ -99,7 +99,44 @@ enum UnreadFilter {
       let on = false;
       let loadedOnce = false;
 
+      // Google's side menu (Archived, Spam & blocked, Settings...) can end up
+      // open in place of the chat list after switching All/Unread. If it's
+      // open on the chats page and you didn't open it yourself just now,
+      // close it so the chat list comes back.
+      const visible = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const menuLinks = () => [...document.querySelectorAll('a, button, [role="menuitem"], [role="link"]')]
+        .filter((el) => /^(archived|spam (&|and) blocked)$/i.test((el.textContent || '').trim()) && visible(el));
+      const drawerOpen = () => location.pathname.startsWith('/web/conversations') && menuLinks().length > 0 &&
+        !visible(document.querySelector('nav.conversation-list, mws-conversations-list'));
+      let userMenuAt = 0;
+      document.addEventListener('click', (e) => {
+        const b = e.isTrusted && e.target instanceof Element ? e.target.closest('button, [role="button"]') : null;
+        if (b && /menu/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.textContent || ''))) userMenuAt = Date.now();
+      }, true);
+      let drawerClosedBy = '';
+      const closeDrawer = () => {
+        if (!drawerOpen()) return;
+        const backdrop = [...document.querySelectorAll('.mat-drawer-backdrop, .mat-sidenav-backdrop, .mdc-drawer-scrim, .cdk-overlay-backdrop')].find(visible);
+        if (backdrop) { backdrop.click(); drawerClosedBy = 'backdrop'; }
+        if (drawerOpen()) {
+          const target = menuLinks()[0];
+          (target || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+          drawerClosedBy = 'escape';
+        }
+        setTimeout(() => {
+          if (!drawerOpen()) return;
+          const menuButton = [...document.querySelectorAll('button[aria-label], [role="button"][aria-label]')]
+            .find((b) => /main menu|^menu$|navigation/i.test(b.getAttribute('aria-label')) && visible(b));
+          if (menuButton) { menuButton.click(); drawerClosedBy = 'menu button'; }
+        }, 300);
+      };
+      let drawerCheck = 0;
+
       const refresh = () => {
+        if (Date.now() - userMenuAt > 10000 && Date.now() - drawerCheck > 2000) {
+          drawerCheck = Date.now();
+          closeDrawer();
+        }
         const items = document.querySelectorAll(ITEM);
         // Once you open a different chat, forget the released one.
         if (released !== null && ![...items].some((i) => isSelected(i) && keyOf(i) === released)) released = null;
@@ -270,6 +307,7 @@ enum UnreadFilter {
               ', unread found: ' + items.filter(isUnread).length,
             'Older-chat loading: ' + lastRun,
             'Scrolling list now: ' + describe(scroller()) + (scroller() && spinning(scroller()) ? ' (spinner showing)' : ''),
+            'Side menu open: ' + drawerOpen() + (drawerClosedBy ? ', last closed by: ' + drawerClosedBy : '') + ', page: ' + location.pathname.split('/').slice(0, 3).join('/'),
             ''
           ];
           items.forEach((item, i) => {
@@ -298,6 +336,7 @@ enum UnreadFilter {
         },
         set(value) {
           on = !!value;
+          closeDrawer();
           html.classList.toggle('gm-unread-only', on);
           if (!on) { loadedOnce = false; endLoadingUI(); }
           refresh();
