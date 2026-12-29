@@ -104,6 +104,7 @@ Turn on **Open at Login** from the app menu.
 
 Videos, GIFs, voice messages and photos that Google shows only as a file with a download arrow now play
 right under that file in the chat. Files over 40 MB show a **Load** button instead of loading by themselves.
+If a file can't be fetched (for example when your phone is offline) it says so and offers **Try again**.
 Nothing is saved to your Mac. Turn it off under **View > Show Media Inline**.
 
 ## Peek at a message without reading it
