@@ -82,7 +82,7 @@ jobs:
         run: |
           VERSION="v0.1.${{ github.run_number }}"
           gh release create "$VERSION" build/Messages-for-Web.zip \
-            --target "$GITHUB_SHA" --title "$VERSION" \
+            --target "$GITHUB_SHA" --title "$VERSION" --latest=false \
             --notes "Download Messages-for-Web.zip, unzip, and drag the app into Applications. See the README for first-launch steps. Installed copies update themselves." \
             --repo "$GITHUB_REPOSITORY"
       # The update feed. The installed app reads appcast.xml from the latest release and only
@@ -124,3 +124,17 @@ jobs:
           XML
           xmllint --noout build/appcast.xml
           gh release upload "$VERSION" build/appcast.xml --repo "$GITHUB_REPOSITORY"
+      # Installed apps update to whichever release is marked latest. Two builds can finish out of
+      # order, so a build takes that mark only if no newer build has published a release already.
+      - name: Mark as the latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NEWEST="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 50 --json tagName --jq '.[].tagName' \
+            | sed -nE 's/^v0\.1\.([0-9]+)$/\1/p' | sort -n | tail -1)"
+          if [ "${NEWEST:-0}" -gt "${{ github.run_number }}" ]; then
+            echo "v0.1.$NEWEST is newer than this build, so it stays the latest release."
+          else
+            gh release edit "v0.1.${{ github.run_number }}" --latest --repo "$GITHUB_REPOSITORY"
+          fi
