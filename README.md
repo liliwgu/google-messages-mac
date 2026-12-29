@@ -88,6 +88,7 @@ and scan the code in the window. Pairing is remembered across restarts.
 | Cmd-N | New conversation |
 | Cmd-U | Mark the open conversation as unread again |
 | Cmd-P | Pin or unpin the open conversation (same pins as your phone) |
+| Cmd-E | React with an emoji to the message under the pointer |
 | Cmd-T | Add the message under the pointer to the To-Do list (or take it off) |
 | Shift-Cmd-T | Show the To-Do list |
 | Shift-Cmd-U | Show unread conversations only (also the **All / Unread** switch in the title bar) |
@@ -132,6 +133,12 @@ conversation, see the To-Do list or quit. **View > Show in Menu Bar** turns it o
 - With **Show Unread Only** on, these move through unread conversations only.
 - **Window > Messages** (brings the window back) is now **Option-Cmd-0**.
 
+## React with an emoji
+
+Rest the pointer on a message and click Google's smiley button beside it. You can also right-click the
+message and choose **React with Emoji**, or point at it and press **Cmd-E**. Pick an emoji and Google sends
+it, so the other person sees it and it shows on your phone.
+
 ## Scam link check
 
 Clicking a link in a message shows the real website before it opens in your browser. If the link
@@ -174,7 +181,7 @@ window, Shift-Cmd-T, or **Window > To-Do List**):
 
 - Right-click the message and choose **Add to To-Do List**.
 - Rest the pointer on the message and press **Cmd-T**.
-- Rest the pointer on the message and click the **+ To do** button that appears beside it.
+- Rest the pointer on the message and click the **+ To do** button that appears on its top edge.
 
 The message gets a yellow bar. Do the same again to take it off.
 

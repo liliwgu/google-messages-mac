@@ -3,7 +3,7 @@ import WebKit
 /// "To do" marks on single messages.
 ///
 /// Rest the pointer on a message in an open chat and a small "To do" button
-/// appears beside it. Clicking it adds the message to the To-Do list (Shift-Cmd-T)
+/// appears on its top edge. Clicking it adds the message to the To-Do list (Shift-Cmd-T)
 /// and puts a yellow bar beside the message; clicking again takes it off.
 ///
 /// The script runs in the same isolated script world as the unread filter, so
@@ -155,9 +155,12 @@ enum TodoMarks {
         button.className = on ? 'on' : '';
         button.style.display = 'block';
         const bw = button.offsetWidth;
-        const left = isOutgoing(w) ? r.left - bw - 6 : r.right + 6;
+        // On the bubble's top edge, at its outer corner. Google shows its own
+        // buttons (react, reply, more) beside the bubble's inner side, so the
+        // button must stay out of that space.
+        const left = isOutgoing(w) ? r.right - bw - 8 : r.left + 8;
         button.style.left = Math.max(4, Math.min(left, innerWidth - bw - 4)) + 'px';
-        button.style.top = Math.max(4, r.top + Math.min(4, r.height / 2 - 10)) + 'px';
+        button.style.top = Math.max(4, r.top - button.offsetHeight + 6) + 'px';
         shownFor = w;
       };
       const hide = () => { button.style.display = 'none'; shownFor = null; };
@@ -207,10 +210,16 @@ enum TodoMarks {
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       window.__gmTodo = {
         reload,
+        inConversation: () => !!conversationId(),
+        // The message last right-clicked, or the one under the pointer.
+        messageAt(source) {
+          const w = source === 'context' ? findMessage(contextTarget) : hovered;
+          return w && w.isConnected ? w : null;
+        },
         async toggleAt(source) {
           if (!conversationId()) return 'no-conversation';
-          const w = findMessage(source === 'context' ? contextTarget : hovered);
-          if (!w || !w.isConnected) return 'no-message';
+          const w = this.messageAt(source);
+          if (!w) return 'no-message';
           try { return await toggle(w); } catch (err) { return 'failed'; }
         },
         async reveal(conv, msg) {

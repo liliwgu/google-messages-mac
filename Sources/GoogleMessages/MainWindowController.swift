@@ -145,6 +145,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         if savedZoom > 0 { webView.pageZoom = savedZoom }
 
         webView.onToggleTodo = { [weak self] in self?.toggleTodo(at: "context") }
+        webView.onReact = { [weak self] in self?.react(at: "context") }
 
         lockView.onUnlock = { AppLock.shared.unlock() }
         NotificationCenter.default.addObserver(forName: AppLock.didChange, object: nil, queue: .main) { [weak self] _ in
@@ -278,6 +279,14 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
                 alert.informativeText = "Try reloading the page (Cmd-R), then try again."
             }
             alert.beginSheetModal(for: window)
+        }
+    }
+
+    /// Opens Google's reaction picker for a message: the one right-clicked
+    /// ("context") or the one under the pointer ("hover", for Cmd-E).
+    func react(at source: String) {
+        Reactions.openPicker(at: source, in: webView) { [weak self] outcome in
+            Reactions.explainFailure(outcome, in: self?.window)
         }
     }
 
