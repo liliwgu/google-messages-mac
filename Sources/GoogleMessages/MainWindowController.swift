@@ -34,6 +34,7 @@ final class MainWindowController: NSWindowController, WKNavigationDelegate, WKUI
         config.preferences.isFraudulentWebsiteWarningEnabled = true
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         config.userContentController.addUserScript(NotificationBridge.userScript)
+        config.userContentController.addUserScript(LoadTiming.userScript)
         config.userContentController.addUserScript(UnreadFilter.userScript)
         config.userContentController.addUserScript(PeekPreview.userScript)
         config.userContentController.addUserScript(InlineMedia.userScript)
