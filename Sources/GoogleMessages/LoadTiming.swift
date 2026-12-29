@@ -2,7 +2,7 @@ import WebKit
 
 /// Times how long the page takes to show your chats after a load or refresh,
 /// split into the steps that can be slow: loading Google's page files, Google's
-/// "Connecting" card (the page reaching your phone), and the first chats.
+/// "Connecting" and "Trying to reach your phone" cards, and the first chats.
 ///
 /// The result is added to Help > Copy Unread Tab Report. It holds only times
 /// and a chat count, stays in memory until the next load, and is sent nowhere.
@@ -25,29 +25,36 @@ enum LoadTiming {
       const GIVE_UP_MS = 180000;
       const nav = performance.getEntriesByType('navigation')[0];
       const pageReady = performance.now();
-      let connectingFrom = null, connectingTo = null, firstChats = null, chatCount = 0, gaveUp = false;
+      let firstChats = null, chatCount = 0, gaveUp = false;
       let wasHidden = document.hidden;
 
-      // Google's card says exactly "Connecting". Text inside chat rows is skipped.
-      const connecting = () => {
-        if (!document.body) return false;
+      // Google's cards, by their exact titles. Text inside chat rows is skipped.
+      const cards = [
+        { name: '"Connecting"', title: /^\\s*connecting(\\u2026|\\.{3})?\\s*$/i, from: null, to: null },
+        { name: '"Trying to reach your phone"', title: /^\\s*trying to reach your phone(\\u2026|\\.{3})?\\s*$/i, from: null, to: null }
+      ];
+      const showingCard = () => {
+        if (!document.body) return null;
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) => {
           if (n.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
           return n.matches(ITEM + ', mws-messages-list, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
         });
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          if (/^\\s*connecting(\\u2026|\\.{3})?\\s*$/i.test(n.nodeValue) && n.parentElement.getClientRects().length) return true;
+          const card = cards.find((c) => c.title.test(n.nodeValue));
+          if (card && n.parentElement.getClientRects().length) return card;
         }
-        return false;
+        return null;
       };
 
       // Looks four times a second, and only until the chats are up.
       const tick = () => {
         const now = performance.now();
         if (document.hidden) wasHidden = true;
-        const showing = connecting();
-        if (showing) { if (connectingFrom === null) connectingFrom = now; connectingTo = null; }
-        else if (connectingFrom !== null && connectingTo === null) connectingTo = now;
+        const showing = showingCard();
+        for (const c of cards) {
+          if (c === showing) { if (c.from === null) c.from = now; c.to = null; }
+          else if (c.from !== null && c.to === null) c.to = now;
+        }
         if (firstChats === null) {
           chatCount = document.querySelectorAll(ITEM).length;
           if (chatCount) firstChats = now;
@@ -65,8 +72,8 @@ enum LoadTiming {
           return [
             'Last page load (' + (nav ? nav.type : 'unknown') + ')',
             'Page files ready: ' + s(pageReady),
-            'Google "Connecting" card: ' + (connectingFrom === null ? 'not seen'
-              : 'from ' + s(connectingFrom) + ' to ' + (connectingTo === null ? 'still showing at ' + s(now) : s(connectingTo))),
+            ...cards.map((c) => 'Google ' + c.name + ' card: ' + (c.from === null ? 'not seen'
+              : 'from ' + s(c.from) + ' to ' + (c.to === null ? 'still showing at ' + s(now) : s(c.to)))),
             'First chats: ' + (firstChats === null ? 'none yet at ' + s(now) : s(firstChats) + ' (' + chatCount + ' chats)'),
             'Window hidden during load: ' + (wasHidden ? 'yes' : 'no') + (gaveUp ? ', stopped timing after 3 min' : '')
           ].join(String.fromCharCode(10));
