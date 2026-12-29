@@ -86,13 +86,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func backupStatus(_ sender: Any?) {}
     @objc func copyUnreadReport(_ sender: Any?) {
         guard !AppLock.shared.isLocked else { return }  // chat names stay behind the lock
-        UnreadFilter.report(from: windowController.webView) { text in
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-            let alert = NSAlert()
-            alert.messageText = "Unread tab report copied"
-            alert.informativeText = "Paste it into your chat with Claude. It lists chat names and which ones count as unread, but no message text."
-            alert.runModal()
+        let webView = windowController.webView
+        LoadTiming.report(from: webView) { timing in
+            UnreadFilter.report(from: webView) { unread in
+                let text = timing.isEmpty ? unread : timing + "\n\n" + unread
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                let alert = NSAlert()
+                alert.messageText = "Report copied"
+                alert.informativeText = "Paste it into your chat with Claude. It lists how long the page took to load, chat names and which ones count as unread, but no message text."
+                alert.runModal()
+            }
         }
     }
     @objc func reloadPage(_ sender: Any?) { windowController.webView.reload() }
