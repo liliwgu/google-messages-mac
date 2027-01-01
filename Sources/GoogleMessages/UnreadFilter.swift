@@ -69,6 +69,8 @@ enum UnreadFilter {
         #gm-unread-more { display: none; margin: 16px auto; padding: 8px 16px; border-radius: 16px; border: 1px solid currentColor;
           background: transparent; color: inherit; font: 14px -apple-system, sans-serif; cursor: pointer; opacity: .8; }
         html.gm-unread-only.gm-unread-partial:not(.gm-unread-loading) #gm-unread-more { display: block; }
+        #gm-unread-done { display: none; padding: 16px; text-align: center; font: 14px -apple-system, sans-serif; opacity: .7; }
+        html.gm-unread-only.gm-unread-done:not(.gm-unread-loading) #gm-unread-done { display: block; }
       `;
       html.appendChild(style);
 
@@ -177,9 +179,11 @@ enum UnreadFilter {
             note.textContent = 'Finding older unread chats\\u2026';
             const more = document.createElement('button');
             more.id = 'gm-unread-more';
-            more.textContent = 'Load older chats';
+            more.textContent = 'Try loading older chats again';
             more.addEventListener('click', () => loadOlder());
-            footer.append(note, more);
+            const done = document.createElement('div');
+            done.id = 'gm-unread-done';
+            footer.append(note, more, done);
           }
           const lastItem = items[items.length - 1];
           if (footer.previousElementSibling !== lastItem) lastItem.after(footer);
@@ -192,11 +196,11 @@ enum UnreadFilter {
       // ones as you scroll down. With read chats hidden the list is too short
       // to scroll, so older unread chats would never load. While the filter is
       // on, nudge the list to the bottom until Google stops adding chats.
-      // Each run gets a time budget; if it runs out, a "Load older chats"
-      // button continues from there.
       // The unread chats stay in view while this runs, so it can afford to be patient:
       // Google fetches older chats from the phone, which can take several seconds.
-      const MAX_ITEMS = 1500, RUN_BUDGET_MS = 60000, ROUND_WAIT_MS = 4000, SPINNER_WAIT_MS = 10000, STALLS = 3;
+      // It keeps going while Google keeps sending chats, and stops when three
+      // rounds in a row bring nothing new: that's the end of the list.
+      const MAX_ITEMS = 1500, ROUND_WAIT_MS = 4000, SPINNER_WAIT_MS = 10000, STALLS = 3, HANG_MS = 30000;
       const scroller = () => {
         const first = document.querySelector(ITEM);
         for (let el = first && first.parentElement; el && el !== document.body; el = el.parentElement) {
@@ -225,7 +229,28 @@ enum UnreadFilter {
       // again doesn't need to reload unless chats were dropped from the page.
       let reachedEndAt = 0;
       const endLoadingUI = () => { html.classList.remove('gm-unread-loading'); };
-      const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      // Timers, not animation frames: WebKit can hold back animation frames
+      // (for example while the window is covered), which left a run, and its
+      // spinner, waiting forever.
+      const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      let runId = 0, runStarted = 0, lastRoundAt = 0, runSpacer = null;
+      // Ends the current run no matter what it is waiting on. A run that was
+      // stuck sees its id is stale when it wakes up and quits quietly.
+      const abandonRun = () => {
+        runId++;
+        loading = false;
+        if (runSpacer) { runSpacer.remove(); runSpacer = null; }
+        endLoadingUI();
+      };
+      setInterval(() => {
+        if (loading && Date.now() - lastRoundAt > HANG_MS) {
+          lastRun = 'run abandoned after ' + Math.round((Date.now() - runStarted) / 1000) + 's (a round hung)';
+          abandonRun();
+          html.classList.add('gm-unread-partial');
+        } else if (!loading && html.classList.contains('gm-unread-loading')) {
+          endLoadingUI();
+        }
+      }, 3000);
       const describe = (el) => el ? (el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
         (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\\s+/).join('.') : '')) : 'none';
       const loadOlder = async () => {
@@ -240,14 +265,16 @@ enum UnreadFilter {
           return;
         }
         loading = true;
+        const myRun = ++runId;
+        const current = () => myRun === runId;
         const startCount = count(), started = Date.now();
-        let rounds = 0, endedBy = 'time limit';
+        runStarted = started;
+        lastRoundAt = started;
+        let rounds = 0, endedBy = 'stopped';
         const counts = [];
         sc.setAttribute('data-gm-scroller', '');
         html.classList.add('gm-unread-loading');
-        html.classList.remove('gm-unread-partial');
-        // Whatever happens, never leave the loading line up.
-        const watchdog = setTimeout(endLoadingUI, RUN_BUDGET_MS + 15000);
+        html.classList.remove('gm-unread-partial', 'gm-unread-done');
         // Read chats stay hidden, so the list is too short to scroll. A blank
         // spacer after the last chat gives it room; each round jumps to the
         // bottom for a couple of frames (which is what makes Google load
@@ -255,9 +282,11 @@ enum UnreadFilter {
         const spacer = document.createElement('div');
         spacer.id = 'gm-unread-spacer';
         spacer.style.height = Math.max(600, sc.clientHeight * 2) + 'px';
+        runSpacer = spacer;
         try {
           let last = -1, still = 0;
-          while (on && Date.now() - started < RUN_BUDGET_MS) {
+          while (on && current()) {
+            lastRoundAt = Date.now();
             const n = count();
             rounds++;
             counts.push(n);
@@ -271,22 +300,33 @@ enum UnreadFilter {
             const keep = sc.scrollTop;
             sc.scrollTop = sc.scrollHeight;
             sc.dispatchEvent(new Event('scroll'));
-            await nextFrame();
-            await nextFrame();
+            await pause(60);
+            if (!current()) return;
             sc.scrollTop = keep;
             await waitForMore(n, sc);
+            if (!current()) return;
           }
           if (!on) endedBy = 'switched to All';
           if (endedBy === 'no more chats loaded' || endedBy === 'chat cap') reachedEndAt = count();
-          html.classList.toggle('gm-unread-partial', endedBy === 'time limit');
+          // Say plainly when the whole list has been checked.
+          const doneLine = document.getElementById('gm-unread-done');
+          if (doneLine && (endedBy === 'no more chats loaded' || endedBy === 'chat cap')) {
+            const n = count();
+            doneLine.textContent = endedBy === 'chat cap'
+              ? 'Checked your newest ' + n.toLocaleString() + ' chats'
+              : 'All ' + n.toLocaleString() + ' chats checked. Nothing older to load.';
+            html.classList.add('gm-unread-done');
+          }
         } finally {
+          if (current()) {
           lastRun = 'list ' + describe(sc) + ', ' + startCount + ' -> ' + count() + ' chats, ' + rounds + ' rounds (' + counts.join(' ') + '), ' +
             Math.round((Date.now() - started) / 1000) + 's, stopped: ' + endedBy;
           spacer.remove();
-          clearTimeout(watchdog);
+          runSpacer = null;
           endLoadingUI();
           loading = false;
           refresh();
+          }
         }
       };
 
@@ -294,7 +334,7 @@ enum UnreadFilter {
       new MutationObserver(() => {
         if (pending) return;
         pending = true;
-        requestAnimationFrame(() => { pending = false; refresh(); });
+        setTimeout(() => { pending = false; refresh(); }, 50);
       }).observe(html, { subtree: true, childList: true, attributes: true,
         attributeFilter: ['class', 'aria-selected', 'data-e2e-is-unread', 'aria-label'] });
 
@@ -305,7 +345,7 @@ enum UnreadFilter {
             'Unread tab report',
             'Filter on: ' + on + ', chats on page: ' + items.length +
               ', unread found: ' + items.filter(isUnread).length,
-            'Older-chat loading: ' + lastRun,
+            'Older-chat loading: ' + lastRun + (loading ? ' (running for ' + Math.round((Date.now() - runStarted) / 1000) + 's)' : ''),
             'Scrolling list now: ' + describe(scroller()) + (scroller() && spinning(scroller()) ? ' (spinner showing)' : ''),
             'Side menu open: ' + drawerOpen() + (drawerClosedBy ? ', last closed by: ' + drawerClosedBy : '') + ', page: ' + location.pathname.split('/').slice(0, 3).join('/'),
             ''
