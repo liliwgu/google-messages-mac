@@ -14,6 +14,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         TodoAutoBackup.start()
         NSApp.mainMenu = MainMenu.build(target: self)
         MenuBarItem.shared.install(target: self)
+        updater.hasUnsentMessage = { [weak self] reply in
+            guard let webView = self?.windowController.webView else { return reply(false) }
+            webView.callAsyncJavaScript(Updater.unsentMessageScript, arguments: [:], in: nil,
+                                        in: UnreadFilter.world) { result in
+                // If the page can't be asked, assume there's a draft and try again later.
+                reply(((try? result.get()) as? Bool) ?? true)
+            }
+        }
         updater.start()
         // After a quiet restart for an update, reopen in the background instead of jumping in front of you.
         if UserDefaults.standard.bool(forKey: Updater.quietRelaunchKey) {
@@ -58,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func checkForUpdates(_ sender: Any?) { updater.checkForUpdates(sender) }
     @objc func installUpdateNow(_ sender: Any?) { updater.installUpdateNow(sender) }
+    @objc func autoUpdateStatus(_ sender: Any?) {}
     @objc func showMainWindow(_ sender: Any?) { windowController.bringToFront() }
     @objc func newConversation(_ sender: Any?) { windowController.newConversation() }
     @objc func toggleUnreadOnly(_ sender: Any?) { windowController.setUnreadOnly(!UnreadFilter.isOn) }
@@ -146,6 +155,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(checkForUpdates(_:)) {
             return updater.canCheckForUpdates
+        }
+        if item.action == #selector(autoUpdateStatus(_:)) {
+            item.title = Updater.lastAutoUpdateLine
+            return false
         }
         if item.action == #selector(backupStatus(_:)) {
             item.title = TodoAutoBackup.statusLine
