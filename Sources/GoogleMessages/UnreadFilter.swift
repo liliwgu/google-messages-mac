@@ -56,21 +56,23 @@ enum UnreadFilter {
       const style = document.createElement('style');
       style.textContent = `
         html.gm-unread-only ${ITEM}[data-gm-read="1"] { display: none !important; }
-        #gm-unread-empty { display: none; padding: 24px; text-align: center; opacity: .7; font: 14px -apple-system, sans-serif; }
-        html.gm-unread-only.gm-none-unread:not(.gm-unread-loading) #gm-unread-empty { display: block; }
-        #gm-unread-footer { display: none; }
-        html.gm-unread-only #gm-unread-footer { display: block; }
-        #gm-unread-loading { display: none; align-items: center; justify-content: center; gap: 10px; padding: 16px;
-          font: 14px -apple-system, sans-serif; pointer-events: none; }
-        html.gm-unread-loading #gm-unread-loading { display: flex; }
-        #gm-unread-loading::before { content: ''; width: 16px; height: 16px; border-radius: 50%; flex: none;
-          border: 2px solid currentColor; border-right-color: transparent; animation: gm-unread-spin .8s linear infinite; }
-        @keyframes gm-unread-spin { to { transform: rotate(360deg); } }
-        #gm-unread-more { display: none; margin: 16px auto; padding: 8px 16px; border-radius: 16px; border: 1px solid currentColor;
-          background: transparent; color: inherit; font: 14px -apple-system, sans-serif; cursor: pointer; opacity: .8; }
-        html.gm-unread-only.gm-unread-partial:not(.gm-unread-loading) #gm-unread-more { display: block; }
-        #gm-unread-done { display: none; padding: 16px; text-align: center; font: 14px -apple-system, sans-serif; opacity: .7; }
-        html.gm-unread-only.gm-unread-done:not(.gm-unread-loading) #gm-unread-done { display: block; }
+        /* Status lines are drawn by the chat list itself (::before / ::after on
+           the scrolling list), so nothing is ever inserted among Google's chats:
+           Google adds older chats at the end of its list, and anything the app
+           had put there ended up stuck in the middle. */
+        html.gm-unread-only [data-gm-scroller]::before,
+        html.gm-unread-only [data-gm-scroller]::after {
+          display: block; padding: 16px; text-align: center; font: 14px -apple-system, sans-serif;
+          color: var(--gm-unread-color, inherit); pointer-events: none; }
+        html.gm-unread-only.gm-none-unread:not(.gm-unread-loading) [data-gm-scroller]::before {
+          content: 'No unread conversations'; opacity: .7; }
+        html.gm-unread-only.gm-unread-loading [data-gm-scroller]::after {
+          content: attr(data-gm-progress); padding-top: 44px;
+          background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='%239aa0a6' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='34 17'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 10 10' to='360 10 10' dur='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/svg%3E") no-repeat center 14px / 20px 20px; }
+        html.gm-unread-only.gm-unread-done:not(.gm-unread-loading) [data-gm-scroller]::after {
+          content: attr(data-gm-done); opacity: .7; }
+        html.gm-unread-only.gm-unread-partial:not(.gm-unread-loading) [data-gm-scroller]::after {
+          content: 'Couldn’t reach older chats. Switch to All and back to try again.'; opacity: .7; }
       `;
       html.appendChild(style);
 
@@ -134,6 +136,7 @@ enum UnreadFilter {
       };
       let drawerCheck = 0;
 
+      let listEl = null;
       const refresh = () => {
         if (Date.now() - userMenuAt > 10000 && Date.now() - drawerCheck > 2000) {
           drawerCheck = Date.now();
@@ -149,44 +152,18 @@ enum UnreadFilter {
           if (u || (isSelected(item) && keyOf(item) !== released)) item.removeAttribute('data-gm-read'); else item.setAttribute('data-gm-read', '1');
         });
         html.classList.toggle('gm-none-unread', items.length > 0 && unread === 0);
-        const list = items[0] && items[0].parentElement;
-        if (list && !document.getElementById('gm-unread-empty')) {
-          const empty = document.createElement('div');
-          empty.id = 'gm-unread-empty';
-          empty.textContent = 'No unread conversations';
-          list.prepend(empty);
+        // Mark the scrolling list so the status lines (drawn in CSS) attach to it.
+        if (items.length && !(listEl && listEl.isConnected && listEl.contains(items[0]))) {
+          if (listEl) listEl.removeAttribute('data-gm-scroller');
+          listEl = scroller();
+          if (listEl) listEl.setAttribute('data-gm-scroller', '');
         }
         // Google's list container can have dark text even in dark mode, so
         // borrow the color of a chat name, which is always readable.
         const name = items[0] && nameEl(items[0]);
-        if (name) {
+        if (name && listEl) {
           const color = getComputedStyle(name).color;
-          ['gm-unread-footer', 'gm-unread-empty'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (el && el.style.color !== color) el.style.color = color;
-          });
-        }
-        // Under the last chat: a spinning "Finding older unread chats" line
-        // while older chats load (the unread chats found so far stay in view
-        // above it), and a "Load older chats" button if a run ran out of time.
-        if (items.length) {
-          let footer = document.getElementById('gm-unread-footer');
-          if (!footer) {
-            footer = document.createElement('div');
-            footer.id = 'gm-unread-footer';
-            const note = document.createElement('div');
-            note.id = 'gm-unread-loading';
-            note.textContent = 'Finding older unread chats\\u2026';
-            const more = document.createElement('button');
-            more.id = 'gm-unread-more';
-            more.textContent = 'Try loading older chats again';
-            more.addEventListener('click', () => loadOlder());
-            const done = document.createElement('div');
-            done.id = 'gm-unread-done';
-            footer.append(note, more, done);
-          }
-          const lastItem = items[items.length - 1];
-          if (footer.previousElementSibling !== lastItem) lastItem.after(footer);
+          if (listEl.style.getPropertyValue('--gm-unread-color') !== color) listEl.style.setProperty('--gm-unread-color', color);
         }
         if (!loading && html.classList.contains('gm-unread-loading')) endLoadingUI();
         if (on && !loadedOnce && items.length) { loadedOnce = true; loadOlder(); }
@@ -200,7 +177,8 @@ enum UnreadFilter {
       // Google fetches older chats from the phone, which can take several seconds.
       // It keeps going while Google keeps sending chats, and stops when three
       // rounds in a row bring nothing new: that's the end of the list.
-      const MAX_ITEMS = 1500, ROUND_WAIT_MS = 4000, SPINNER_WAIT_MS = 10000, STALLS = 3, HANG_MS = 30000;
+      const MAX_ITEMS = 1500, ROUND_WAIT_MS = 4000, SPINNER_WAIT_MS = 10000, STALLS = 3, HANG_MS = 30000,
+        GIVE_UP_MS = 180000, SLOW_PAUSE_MS = 5000;
       const scroller = () => {
         const first = document.querySelector(ITEM);
         for (let el = first && first.parentElement; el && el !== document.body; el = el.parentElement) {
@@ -210,9 +188,20 @@ enum UnreadFilter {
         return null;
       };
       const count = () => document.querySelectorAll(ITEM).length;
-      // Google shows a spinner under the list while it fetches more chats.
-      const spinning = (sc) => [...sc.querySelectorAll('mat-spinner, mat-progress-spinner, [role="progressbar"]')]
-        .some((el) => el.getClientRects().length > 0);
+      const unreadCount = () => [...document.querySelectorAll(ITEM)].filter(isUnread).length;
+      // Google's own "there are older chats" flag. From Google's page code
+      // (Jan 2027): the chat list renders div.load-more-container, holding
+      // a hidden "Load more conversations" button, only while Google's
+      // hasMoreConversations is true. When it's gone, Google has no older
+      // chats to send: that is the only reliable "everything is loaded".
+      const moreContainer = (sc) => sc.querySelector('.load-more-container');
+      let sawMore = false;
+      const progressText = (still) => still
+        ? 'Waiting for your phone to send older chats… (' + count().toLocaleString() + ' checked so far)'
+        : 'Finding older unread chats… (' + count().toLocaleString() + ' checked so far)';
+      // Google shows a spinner (mws-spinner) under the list while it fetches.
+      const spinning = (sc) => [...sc.querySelectorAll('mws-spinner *, mat-spinner, mat-progress-spinner, [role="progressbar"]')]
+        .some((el) => el.getClientRects().length > 0 && el.offsetWidth > 0);
       const waitForMore = (before, sc) => new Promise((resolve) => {
         const started = Date.now();
         const tick = () => {
@@ -273,38 +262,49 @@ enum UnreadFilter {
         let rounds = 0, endedBy = 'stopped';
         const counts = [];
         sc.setAttribute('data-gm-scroller', '');
+        sc.setAttribute('data-gm-progress', progressText(false));
         html.classList.add('gm-unread-loading');
         html.classList.remove('gm-unread-partial', 'gm-unread-done');
-        // Read chats stay hidden, so the list is too short to scroll. A blank
-        // spacer after the last chat makes it just a few pixels taller than
-        // the window, so reaching the bottom (which is what makes Google load
+        // Read chats stay hidden, so the list is too short to scroll. Padding
+        // at the bottom of the list makes it just a few pixels taller than the
+        // window, so reaching the bottom (which is what makes Google load
         // more) is a tiny nudge you can't see, not a jump. Only when the
         // unread chats themselves fill the window does a round have to jump
-        // down and back.
-        const spacer = document.createElement('div');
-        spacer.id = 'gm-unread-spacer';
-        runSpacer = spacer;
+        // down and back. It's padding on the list itself, not an element
+        // among Google's chats, so it can't end up in the middle of the list.
         const NUDGE = 4;
+        const oldPadding = sc.style.paddingBottom;
+        const basePadding = parseFloat(getComputedStyle(sc).paddingBottom) || 0;
+        const unpad = () => { sc.style.paddingBottom = oldPadding; };
+        runSpacer = { remove: unpad };
         const fitSpacer = () => {
-          const top = spacer.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
-          spacer.style.height = Math.max(0, sc.clientHeight - top) + NUDGE + 'px';
+          sc.style.paddingBottom = basePadding + 'px';
+          const short = sc.clientHeight - sc.scrollHeight;
+          sc.style.paddingBottom = basePadding + Math.max(0, short) + NUDGE + 'px';
         };
         try {
           // Count progress by the most chats seen so far, so a list that
           // drops and re-adds chats can't keep the search going forever.
-          let best = -1, still = 0;
+          let best = -1, still = 0, grewAt = Date.now();
           while (on && current()) {
             lastRoundAt = Date.now();
             const n = count();
             rounds++;
             counts.push(n);
+            const more = moreContainer(sc);
+            if (more) sawMore = true;
+            // Google says there's nothing older, and isn't still fetching.
+            if (!more && !spinning(sc)) { endedBy = sawMore ? 'end of list' : 'no load-more seen'; break; }
             if (n >= MAX_ITEMS) { endedBy = 'chat cap'; break; }
-            if (n <= best) { if (++still >= STALLS) { endedBy = 'no more chats loaded'; break; } } else { still = 0; best = n; }
-            const items = document.querySelectorAll(ITEM);
-            const end = items[items.length - 1];
-            // The spacer goes after the footer that refresh() keeps under the last chat.
-            const anchor = document.getElementById('gm-unread-footer') || end;
-            if (anchor && spacer.previousElementSibling !== anchor) anchor.after(spacer);
+            if (n > best) { still = 0; best = n; grewAt = Date.now(); } else still++;
+            // Stalls never count as the end while Google says there's more;
+            // after a long wait with nothing new, say so plainly.
+            if (Date.now() - grewAt > GIVE_UP_MS) { endedBy = 'phone stopped sending'; break; }
+            sc.setAttribute('data-gm-progress', progressText(still >= STALLS));
+            if (still >= STALLS) { await pause(SLOW_PAUSE_MS); if (!current()) return; lastRoundAt = Date.now(); }
+            // Ask Google for more the way its own hidden button does.
+            const btn = more && more.querySelector('button');
+            if (btn) btn.click();
             fitSpacer();
             const keep = sc.scrollTop;
             sc.scrollTop = sc.scrollHeight;
@@ -317,21 +317,24 @@ enum UnreadFilter {
             if (!current()) return;
           }
           if (!on) endedBy = 'switched to All';
-          if (endedBy === 'no more chats loaded' || endedBy === 'chat cap') reachedEndAt = count();
-          // Say plainly when the whole list has been checked.
-          const doneLine = document.getElementById('gm-unread-done');
-          if (doneLine && (endedBy === 'no more chats loaded' || endedBy === 'chat cap')) {
-            const n = count();
-            doneLine.textContent = endedBy === 'chat cap'
-              ? 'Checked your newest ' + n.toLocaleString() + ' chats'
-              : 'All ' + n.toLocaleString() + ' chats checked. Nothing older to load.';
+          if (endedBy === 'end of list' || endedBy === 'chat cap') reachedEndAt = count();
+          // "All" is said only when Google itself says there's nothing older.
+          const c = count().toLocaleString();
+          const doneText = {
+            'end of list': 'All ' + c + ' chats loaded. Nothing older on your phone.',
+            'no load-more seen': 'Checked ' + c + ' chats.',
+            'chat cap': 'Checked your newest ' + c + ' chats.',
+            'phone stopped sending': 'Your phone stopped sending older chats after ' + c + '. Switch to All and back to try again.'
+          }[endedBy];
+          if (doneText) {
+            sc.setAttribute('data-gm-done', doneText);
             html.classList.add('gm-unread-done');
           }
         } finally {
           if (current()) {
           lastRun = 'list ' + describe(sc) + ', ' + startCount + ' -> ' + count() + ' chats, ' + rounds + ' rounds (' + counts.join(' ') + '), ' +
             Math.round((Date.now() - started) / 1000) + 's, stopped: ' + endedBy;
-          spacer.remove();
+          unpad();
           runSpacer = null;
           endLoadingUI();
           loading = false;
@@ -355,6 +358,7 @@ enum UnreadFilter {
             'Unread tab report',
             'Filter on: ' + on + ', chats on page: ' + items.length +
               ', unread found: ' + items.filter(isUnread).length,
+            'Google says older chats exist: ' + (listEl && moreContainer(listEl) ? 'yes' : 'no') + ' (seen this page: ' + (sawMore ? 'yes' : 'no') + '), unread on page: ' + unreadCount(),
             'Older-chat loading: ' + lastRun + (loading ? ' (running for ' + Math.round((Date.now() - runStarted) / 1000) + 's)' : ''),
             'Scrolling list now: ' + describe(scroller()) + (scroller() && spinning(scroller()) ? ' (spinner showing)' : ''),
             'Side menu open: ' + drawerOpen() + (drawerClosedBy ? ', last closed by: ' + drawerClosedBy : '') + ', page: ' + location.pathname.split('/').slice(0, 3).join('/'),

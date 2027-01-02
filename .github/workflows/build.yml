@@ -73,6 +73,19 @@ jobs:
           retention-days: 7
           name: Messages-for-Web
           path: build/Messages-for-Web.zip
+      # A test build of another branch, run by hand, goes up as a pre-release so it can be fetched
+      # onto a Mac for testing (artifact downloads need a GitHub sign-in). Its tag isn't v0.1.N, so
+      # it is never marked latest and the update feed never offers it.
+      - name: Publish test pre-release
+        if: github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="test-${{ github.run_number }}"
+          gh release create "$TAG" build/Messages-for-Web.zip \
+            --target "$GITHUB_SHA" --title "Test build $TAG (${GITHUB_REF_NAME})" --prerelease --latest=false \
+            --notes "Test build of branch ${GITHUB_REF_NAME}. Not an update; don't install this unless asked." \
+            --repo "$GITHUB_REPOSITORY"
       # Releases never expire (build artifacts do after 90 days), so every
       # build on main stays downloadable for reinstalling on a new Mac.
       - name: Publish release
