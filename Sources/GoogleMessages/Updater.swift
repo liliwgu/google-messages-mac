@@ -7,14 +7,18 @@ import Sparkle
 /// When there's a newer build, Sparkle downloads it in the background and checks its EdDSA signature
 /// against `SUPublicEDKey`. A build that isn't signed with the project's private key is thrown away.
 ///
-/// Installing restarts the app, so it never happens while you're using it. When an update is ready,
-/// an "Update" pill shows in the title bar: click it to restart into the new version now. Otherwise,
-/// once the app has been in the background for 10 minutes, the update is installed and the app reopens
-/// without coming to the front. It's also installed whenever you quit.
+/// Installing restarts the app (about two seconds, and you stay paired), so it waits until you're away:
+/// no typing or mouse for 3 minutes, the screen locked, or the app in the background for 3 minutes.
+/// It never restarts while a half-typed message is in the reply box. The app comes back the way it
+/// was: in front if it was in front, behind your other windows if it wasn't. The "Update" pill in the
+/// title bar installs it right away, and quitting installs it too.
 final class Updater: NSObject, SPUUpdaterDelegate {
     /// Set just before a quiet restart, so the relaunched app stays in the background.
     static let quietRelaunchKey = "RelaunchedForUpdate"
-    private static let quietAfter: TimeInterval = 10 * 60
+    /// How long you have to be away before an update installs by itself.
+    private static let quietAfter: TimeInterval = 3 * 60
+    /// The version installed by the last automatic restart, and when (shown in the app menu).
+    static let lastAutoUpdateKey = "LastAutomaticUpdate"
     /// Sparkle won't schedule its own checks more often than hourly, so the app asks it every 10 minutes.
     private static let checkEvery: TimeInterval = 10 * 60
     /// Posted when an update becomes ready to install (the title bar shows the pill).
@@ -26,6 +30,11 @@ final class Updater: NSObject, SPUUpdaterDelegate {
     private var timer: Timer?
     private var inactiveSince: Date?
     private var checkTimer: Timer?
+    private var screenLocked = false
+    private var installing = false
+
+    /// Answers true when the reply box holds a message you haven't sent. Set by the app delegate.
+    var hasUnsentMessage: (@escaping (Bool) -> Void) -> Void = { $0(false) }
 
     /// True once a verified update is downloaded and waiting to be installed.
     var isUpdateReady: Bool { installNow != nil }
@@ -41,6 +50,20 @@ final class Updater: NSObject, SPUUpdaterDelegate {
             self?.inactiveSince = nil
         }
         if !NSApp.isActive { inactiveSince = Date() }
+        let distributed = DistributedNotificationCenter.default()
+        distributed.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            self?.screenLocked = true
+            self?.installIfQuiet()
+        }
+        distributed.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            self?.screenLocked = false
+        }
+        // After the Mac wakes, look for an update right away rather than waiting for the next timer.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.installNow == nil, self.controller.updater.canCheckForUpdates else { return }
+            self.controller.updater.checkForUpdatesInBackground()
+        }
         checkTimer = Timer.scheduledTimer(withTimeInterval: Self.checkEvery, repeats: true) { [weak self] _ in
             guard let self, self.installNow == nil, self.controller.updater.canCheckForUpdates else { return }
             self.controller.updater.checkForUpdatesInBackground()
@@ -67,20 +90,60 @@ final class Updater: NSObject, SPUUpdaterDelegate {
         installNow = immediateInstallHandler
         NotificationCenter.default.post(name: Self.readyDidChange, object: self)
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.installIfQuiet()
         }
+        timer?.tolerance = 10
         installIfQuiet()
         return true
     }
 
+    /// Seconds since the last key press, click or mouse move anywhere on the Mac.
+    private var secondsSinceInput: TimeInterval {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
+    private var isAway: Bool {
+        if screenLocked || secondsSinceInput >= Self.quietAfter { return true }
+        if !NSApp.isActive, let since = inactiveSince, Date().timeIntervalSince(since) >= Self.quietAfter { return true }
+        return false
+    }
+
     private func installIfQuiet() {
-        guard let install = installNow, !NSApp.isActive,
-              let since = inactiveSince, Date().timeIntervalSince(since) >= Self.quietAfter else { return }
-        installNow = nil
-        timer?.invalidate()
-        timer = nil
-        UserDefaults.standard.set(true, forKey: Self.quietRelaunchKey)
-        install()
+        guard installNow != nil, !installing, isAway else { return }
+        installing = true
+        hasUnsentMessage { [weak self] unsent in
+            guard let self else { return }
+            self.installing = false
+            // Keep a half-typed message: try again on the next tick, after it's sent or cleared.
+            guard !unsent, self.isAway, let install = self.installNow else { return }
+            self.installNow = nil
+            self.timer?.invalidate()
+            self.timer = nil
+            // Come back in the background unless the app was the one in front.
+            UserDefaults.standard.set(!NSApp.isActive, forKey: Self.quietRelaunchKey)
+            let from = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+            UserDefaults.standard.set(["from": from, "at": Date()], forKey: Self.lastAutoUpdateKey)
+            install()
+        }
+    }
+
+    /// True if a reply box on the page holds text you haven't sent. Reads only whether it's empty.
+    static let unsentMessageScript = """
+    for (const el of document.querySelectorAll('mws-message-compose textarea, mws-message-compose [contenteditable="true"], textarea')) {
+      const text = 'value' in el && typeof el.value === 'string' ? el.value : el.textContent;
+      if (text && text.trim().length > 0) return true;
+    }
+    return false;
+    """
+
+    /// For the app menu, e.g. "Updated by itself from 0.1.66 on Jan 2, 9:14 PM".
+    static var lastAutoUpdateLine: String {
+        guard let info = UserDefaults.standard.dictionary(forKey: lastAutoUpdateKey),
+              let from = info["from"] as? String, let at = info["at"] as? Date else {
+            return "No automatic updates yet"
+        }
+        let when = DateFormatter.localizedString(from: at, dateStyle: .medium, timeStyle: .short)
+        return "Updated by itself from \(from) on \(when)"
     }
 }
