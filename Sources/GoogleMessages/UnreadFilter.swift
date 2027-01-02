@@ -276,33 +276,43 @@ enum UnreadFilter {
         html.classList.add('gm-unread-loading');
         html.classList.remove('gm-unread-partial', 'gm-unread-done');
         // Read chats stay hidden, so the list is too short to scroll. A blank
-        // spacer after the last chat gives it room; each round jumps to the
-        // bottom for a couple of frames (which is what makes Google load
-        // more) and straight back, so the unread chats stay in view.
+        // spacer after the last chat makes it just a few pixels taller than
+        // the window, so reaching the bottom (which is what makes Google load
+        // more) is a tiny nudge you can't see, not a jump. Only when the
+        // unread chats themselves fill the window does a round have to jump
+        // down and back.
         const spacer = document.createElement('div');
         spacer.id = 'gm-unread-spacer';
-        spacer.style.height = Math.max(600, sc.clientHeight * 2) + 'px';
         runSpacer = spacer;
+        const NUDGE = 4;
+        const fitSpacer = () => {
+          const top = spacer.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+          spacer.style.height = Math.max(0, sc.clientHeight - top) + NUDGE + 'px';
+        };
         try {
-          let last = -1, still = 0;
+          // Count progress by the most chats seen so far, so a list that
+          // drops and re-adds chats can't keep the search going forever.
+          let best = -1, still = 0;
           while (on && current()) {
             lastRoundAt = Date.now();
             const n = count();
             rounds++;
             counts.push(n);
             if (n >= MAX_ITEMS) { endedBy = 'chat cap'; break; }
-            if (n === last) { if (++still >= STALLS) { endedBy = 'no more chats loaded'; break; } } else { still = 0; last = n; }
+            if (n <= best) { if (++still >= STALLS) { endedBy = 'no more chats loaded'; break; } } else { still = 0; best = n; }
             const items = document.querySelectorAll(ITEM);
             const end = items[items.length - 1];
             // The spacer goes after the footer that refresh() keeps under the last chat.
             const anchor = document.getElementById('gm-unread-footer') || end;
             if (anchor && spacer.previousElementSibling !== anchor) anchor.after(spacer);
+            fitSpacer();
             const keep = sc.scrollTop;
             sc.scrollTop = sc.scrollHeight;
             sc.dispatchEvent(new Event('scroll'));
             await pause(60);
             if (!current()) return;
-            sc.scrollTop = keep;
+            // A nudge of a few pixels can stay; a real jump goes back.
+            if (Math.abs(sc.scrollTop - keep) > NUDGE * 2) sc.scrollTop = keep;
             await waitForMore(n, sc);
             if (!current()) return;
           }
