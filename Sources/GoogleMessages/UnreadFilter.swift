@@ -67,7 +67,7 @@ enum UnreadFilter {
         html.gm-unread-only.gm-none-unread:not(.gm-unread-loading) [data-gm-scroller]::before {
           content: 'No unread conversations'; opacity: .7; }
         html.gm-unread-only.gm-unread-loading [data-gm-scroller]::after {
-          content: 'Finding older unread chats…'; padding-top: 44px;
+          content: attr(data-gm-progress); padding-top: 44px;
           background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='%239aa0a6' stroke-width='2.5' stroke-linecap='round' stroke-dasharray='34 17'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 10 10' to='360 10 10' dur='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/svg%3E") no-repeat center 14px / 20px 20px; }
         html.gm-unread-only.gm-unread-done:not(.gm-unread-loading) [data-gm-scroller]::after {
           content: attr(data-gm-done); opacity: .7; }
@@ -187,6 +187,15 @@ enum UnreadFilter {
         return null;
       };
       const count = () => document.querySelectorAll(ITEM).length;
+      const unreadCount = () => [...document.querySelectorAll(ITEM)].filter(isUnread).length;
+      // Google's own unread number, from the page title: "(5) Messages".
+      // It's the only reliable way to know when every unread chat is on the
+      // page, so "all found" is only ever said when the two numbers match.
+      const titleUnread = () => { const m = (document.title || '').match(/^\\((\\d+)\\)/); return m ? parseInt(m[1], 10) : 0; };
+      const progressText = () => {
+        const t = titleUnread(), f = unreadCount();
+        return t ? 'Found ' + f + ' of ' + t + ' unread chats. Looking for the rest…' : 'Finding older unread chats…';
+      };
       // Google shows a spinner under the list while it fetches more chats.
       const spinning = (sc) => [...sc.querySelectorAll('mat-spinner, mat-progress-spinner, [role="progressbar"]')]
         .some((el) => el.getClientRects().length > 0);
@@ -233,6 +242,14 @@ enum UnreadFilter {
       const loadOlder = async () => {
         if (loading || !on) return;
         if (reachedEndAt && count() >= reachedEndAt) return;
+        // Nothing to look for when Google's unread number is already on screen.
+        if (titleUnread() && unreadCount() >= titleUnread()) {
+          const sc0 = scroller();
+          if (sc0) sc0.setAttribute('data-gm-done', 'All ' + titleUnread() + ' unread chats found.');
+          html.classList.add('gm-unread-done');
+          lastRun = 'not needed: ' + unreadCount() + ' of ' + titleUnread() + ' unread already on the page';
+          return;
+        }
         const sc = scroller();
         if (!sc) {
           // The list may not be laid out yet; try again shortly.
@@ -250,6 +267,7 @@ enum UnreadFilter {
         let rounds = 0, endedBy = 'stopped';
         const counts = [];
         sc.setAttribute('data-gm-scroller', '');
+        sc.setAttribute('data-gm-progress', progressText());
         html.classList.add('gm-unread-loading');
         html.classList.remove('gm-unread-partial', 'gm-unread-done');
         // Read chats stay hidden, so the list is too short to scroll. Padding
@@ -278,8 +296,14 @@ enum UnreadFilter {
             const n = count();
             rounds++;
             counts.push(n);
+            const target = titleUnread();
+            sc.setAttribute('data-gm-progress', progressText());
+            if (target && unreadCount() >= target) { endedBy = 'all unread found'; break; }
             if (n >= MAX_ITEMS) { endedBy = 'chat cap'; break; }
-            if (n <= best) { if (++still >= STALLS) { endedBy = 'no more chats loaded'; break; } } else { still = 0; best = n; }
+            // When Google says there are more unread chats than are on the
+            // page, keep trying longer before giving up.
+            const patience = target ? STALLS * 3 : STALLS;
+            if (n <= best) { if (++still >= patience) { endedBy = target ? 'gave up' : 'no more chats loaded'; break; } } else { still = 0; best = n; }
             fitSpacer();
             const keep = sc.scrollTop;
             sc.scrollTop = sc.scrollHeight;
@@ -292,13 +316,17 @@ enum UnreadFilter {
             if (!current()) return;
           }
           if (!on) endedBy = 'switched to All';
-          if (endedBy === 'no more chats loaded' || endedBy === 'chat cap') reachedEndAt = count();
-          // Say plainly when the whole list has been checked.
-          if (endedBy === 'no more chats loaded' || endedBy === 'chat cap') {
-            const n = count();
-            sc.setAttribute('data-gm-done', endedBy === 'chat cap'
-              ? 'Checked your newest ' + n.toLocaleString() + ' chats'
-              : 'All ' + n.toLocaleString() + ' chats checked. Nothing older to load.');
+          if (endedBy === 'all unread found') reachedEndAt = count();
+          // Only say "all" when it matches Google's own unread number.
+          const t = titleUnread(), f = unreadCount();
+          const doneText = {
+            'all unread found': 'All ' + t + ' unread chats found.',
+            'gave up': 'Found ' + f + ' of ' + t + ' unread chats. Google hasn’t sent the rest yet. Switch to All and back to try again.',
+            'chat cap': 'Checked your newest ' + count().toLocaleString() + ' chats.',
+            'no more chats loaded': 'Checked ' + count().toLocaleString() + ' chats. Google didn’t send any older ones.'
+          }[endedBy];
+          if (doneText) {
+            sc.setAttribute('data-gm-done', doneText);
             html.classList.add('gm-unread-done');
           }
         } finally {
@@ -329,6 +357,7 @@ enum UnreadFilter {
             'Unread tab report',
             'Filter on: ' + on + ', chats on page: ' + items.length +
               ', unread found: ' + items.filter(isUnread).length,
+            'Google unread number (title): ' + (titleUnread() || 'none') + ', unread on page: ' + unreadCount(),
             'Older-chat loading: ' + lastRun + (loading ? ' (running for ' + Math.round((Date.now() - runStarted) / 1000) + 's)' : ''),
             'Scrolling list now: ' + describe(scroller()) + (scroller() && spinning(scroller()) ? ' (spinner showing)' : ''),
             'Side menu open: ' + drawerOpen() + (drawerClosedBy ? ', last closed by: ' + drawerClosedBy : '') + ', page: ' + location.pathname.split('/').slice(0, 3).join('/'),
